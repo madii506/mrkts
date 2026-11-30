@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#070a12">
 <link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png"><link rel="apple-touch-icon" href="/fav-180.png">
 <meta property="og:title" content="mrkts · Markets"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/assets/m.css?v=5">
+<link rel="stylesheet" href="/assets/m.css?v=6">
 <style>
 .mp { padding: 120px 0 80px; }
 .mph { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; flex-wrap: wrap; }
@@ -37,7 +37,7 @@
   <div class="bar2"><input id="q" placeholder="Search: BTC, Nvidia, gold…" autocomplete="off" spellcheck="false" aria-label="Search markets"><span class="mu" id="shown"></span></div>
   <div class="tw card"><table class="tbl"><thead><tr><th><button data-s="name">Market</button></th><th class="r"><button data-s="px">Price</button></th><th class="r"><button data-s="ch">24h</button></th><th class="r"><button data-s="vol" class="on">Volume 24h</button></th><th class="r hide-m"><button data-s="oi">Open interest</button></th><th class="r hide-m"><button data-s="fund">Funding / yr</button></th><th class="r hide-m"><button data-s="lev">Max lev.</button></th></tr></thead><tbody id="rows"><tr><td colspan="7" class="empty">Loading every market from Hyperliquid…</td></tr></tbody></table></div>
 </main>
-<script src="/assets/m.js?v=5"></script>
+<script src="/assets/m.js?v=6"></script>
 <script>
 (() => {
   const { $, $$, esc, px, pct, usd, cls, roll, flash, countTo } = M;
