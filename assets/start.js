@@ -40,15 +40,18 @@
       sc.style.transform = `translate3d(${(x * 7).toFixed(2)}px,${(y * 5).toFixed(2)}px,0)`; lan.style.transform = `translate3d(${(x * 12).toFixed(2)}px,${(y * 8).toFixed(2)}px,0)`; requestAnimationFrame(lean); })(); }
 
   // live markets drift up out of the water, beside the words rather than over them
-  let A = [], slot = 0;
+  let A = [], lanes = [];
   function spawn() {
     if (document.hidden || !A.length) return; const lan = $('#lan'); if (lan.childElementCount >= (small ? 4 : 14)) return;
     const on = new Set([...lan.children].map(c => c.dataset.c)), pool = A.slice(0, 160).filter(x => !on.has(x.coin)); if (!pool.length) return;
     const r = pool[Math.floor(Math.random() * pool.length)], big = r.vol > 2e8 && Math.random() < .5;
-    let xp; if (small) { slot = (slot + 1 + Math.floor(Math.random() * 2)) % 4; xp = 3 + slot * 21 + Math.random() * 3; } else { const side = Math.random() < .5; xp = side ? 2 + Math.random() * 24 : 74 + Math.random() * 20; }
-    const startB = small ? 3 + Math.random() * 7 : 8 + Math.random() * 26, rise = small ? -(innerHeight * (.1 + Math.random() * .06)) : -(innerHeight * (.32 + Math.random() * .3));
+    // lanes keep chips from piling up: each chip goes up the lane that has been free the longest
+    const LX = small ? [2, 50] : [1.5, 13, 24.5, 63.5, 75, 86.5], now = performance.now(); if (!lanes.length) lanes = LX.map(() => 0);
+    const order = lanes.map((t, i) => [t, i]).sort((a, b) => a[0] - b[0]), li = order[small || Math.random() < .7 ? 0 : 1][1]; if (now - lanes[li] < (small ? 2800 : 2600)) return; lanes[li] = now; const xp = LX[li] + Math.random() * (small ? 6 : 1.5);
+    // one speed for every chip, so a chip never catches up with the one ahead of it in its lane
+    const startB = small ? 4 : 7, rise = -(innerHeight * (small ? .15 : .56));
     const el = document.createElement('div'); el.className = 'lc2' + (big ? ' big' : ''); el.dataset.c = r.coin;
-    el.style.cssText = `left:${xp}%;bottom:${startB}%;--ry:${rise.toFixed(0)}px;--sx:${((Math.random() - .5) * 40).toFixed(0)}px;--d:${(small ? 7 : 10) + Math.random() * 6}s;--o:${(.7 + Math.random() * .3).toFixed(2)}`;
+    el.style.cssText = `left:${xp}%;bottom:${startB}%;--ry:${rise.toFixed(0)}px;--sx:${((Math.random() - .5) * 24).toFixed(0)}px;--d:${small ? 9 : 14}s;--o:${(.7 + Math.random() * .3).toFixed(2)}`;
     el.innerHTML = `${M.logo(r.coin, r.sym)}<b>${esc(r.sym)}</b><span class="${cls(r.ch)}">${pct(r.ch)}</span>`;
     el.addEventListener('animationend', () => el.remove()); lan.append(el);
   }
