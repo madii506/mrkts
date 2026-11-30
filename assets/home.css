@@ -16,7 +16,7 @@
 .ht .w.in { opacity: 1; transform: none; filter: none; }
 .ht .m { color: rgba(233,238,246,.62); }
 .hs { color: rgba(233,238,246,.78); font-size: clamp(16px, 1.5vw, 19px); max-width: 46ch; margin-top: 26px; }
-.hcta { display: flex; gap: 12px; margin-top: 34px; flex-wrap: wrap; justify-content: center; }
+.hcta { display: flex; gap: 12px; margin-top: 40px; flex-wrap: wrap; justify-content: center; }
 .hstats { display: flex; gap: 0; margin-top: 56px; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; background: rgba(7,10,18,.38); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow: hidden; }
 .hstats div { padding: 16px 26px; display: flex; flex-direction: column; gap: 4px; min-width: 150px; border-right: 1px solid rgba(255,255,255,.08); }
 .hstats div:last-child { border-right: 0; }

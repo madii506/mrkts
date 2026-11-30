@@ -35,24 +35,24 @@
   // ---------- pick a market ----------
   function select(coin) {
     const r = BY.get(coin); if (!r) return; SEL = coin; R = r;
-    const hi = $('#hIc'); hi.classList.add('lg'); hi.innerHTML = M.logoIn(r.coin, r.sym); $('#hName').textContent = r.name;
+    const hi = $('#hIc'); hi.classList.add('lg'); hi.innerHTML = M.logoIn(r.coin, r.sym); $('#hName').textContent = r.name; const mb = $('#mkb'); mb.classList.remove('sw'); void mb.offsetWidth; mb.classList.add('sw');
     $('#hSym').textContent = `${r.sym} · ${r.cat.toUpperCase()} · ${r.dex ? r.dexName.toUpperCase() + ' HIP-3' : 'PERP'}`;
     const p = $('#hPx'); p.textContent = px(r.px); p.dataset.rt = px(r.px);
     $('#hHi').textContent = '—'; $('#hLo').textContent = '—'; head(); favBtn(); $$('#strip a').forEach(a => a.classList.toggle('on', a.dataset.c === coin));
     document.title = 'mrkts · ' + r.sym;
     history.replaceState(null, '', '?m=' + encodeURIComponent(coin) + (P.get('a') ? '&a=' + P.get('a') : ''));
     const L = $('#tLv'); L.max = r.lev; if (+L.value > r.lev || !L.dataset.touched) L.value = Math.min(10, r.lev);
-    $('#tPx').value = +r.px.toPrecision(6); BOOK = null; K = []; view.n = 0; view.end = 0; HOV.j = -1;
-    draw(); loadCandles(); day(); bookNow(); tradesNow(true); ticket(); info(); if (BPV === 'fund') fundTab();
+    $('#tPx').value = +r.px.toPrecision(6); BOOK = null; K = []; view.n = 0; view.end = 0; HOV.j = -1; TR = []; $('#trades').textContent = ''; $('#asks').textContent = ''; $('#bids').textContent = '';
+    draw(); loadCandles(); day(); bookNow(); tradesNow(true); ticket(); info(); if (BPV === 'fund') fundTab(); subBook(); subTrades(); subCandle(); subCtx(); subBbo();
   }
   // for stocks and indices: is the exchange behind it open? This market is, either way.
   function hours(r) { const el = $('#hHrs'), k = M.venue(r); el.hidden = !k; if (!k) return; const S = M.session(k);
-    el.classList.toggle('open', S.open); $('span', el).textContent = (S.open ? k + ' open' : k + ' closed') + ' · trades here 24/7'; el.title = S.name + (S.open ? ' is in regular hours right now.' : ' is closed right now. This market still trades.'); }
+    el.classList.toggle('open', S.open); const nm = { NYSE: 'US market', KRX: 'Korea market', TSE: 'Tokyo market', XETRA: 'Xetra' }[k] || k; $('span', el).textContent = (S.open ? nm + ' open' : nm + ' closed') + ' · trades here 24/7'; el.title = S.name + (S.open ? ' is in regular hours right now.' : ' is closed right now. This market still trades.'); }
   function head() { const r = R; if (!r) return; hours(r);
     const c = $('#hCh'); c.textContent = pct(r.ch); c.className = 'mono ' + cls(r.ch);
-    $('#hMark').textContent = px(r.mark); $('#hOra').textContent = r.oracle ? px(r.oracle) : '—';
-    $('#hVol').textContent = usd(r.vol); $('#hOi').textContent = usd(r.oi);
-    const f = $('#hFund'); f.textContent = (r.fund * 100).toFixed(4) + '%'; f.className = 'mono ' + cls(r.fund); $('#hLev').textContent = r.lev + '×'; }
+    roll($('#hMark'), px(r.mark)); roll($('#hOra'), r.oracle ? px(r.oracle) : '—');
+    roll($('#hVol'), usd(r.vol)); roll($('#hOi'), usd(r.oi));
+    const f = $('#hFund'), ft = (r.fund * 100).toFixed(4) + '%'; if (f.dataset.rt && f.dataset.rt !== ft) flash(f, parseFloat(ft) - parseFloat(f.dataset.rt)); roll(f, ft); f.className = 'mono ' + cls(r.fund); $('#hLev').textContent = r.lev + '×'; }
   function countdown() { const n = new Date(), s = 3600 - (n.getUTCMinutes() * 60 + n.getUTCSeconds()); $('#hCd').textContent = 'next in ' + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
   countdown(); setInterval(countdown, 1000); setInterval(() => { if (R) hours(R); }, 30000);
   async function day() { const c = SEL; try { const k = await M.candles(c, '1h', 24); if (c !== SEL || !k.length) return; R.hi = Math.max(...k.map(x => x.h)); R.lo = Math.min(...k.map(x => x.l)); $('#hHi').textContent = px(R.hi); $('#hLo').textContent = px(R.lo); } catch (e) { } }
@@ -65,7 +65,7 @@
   function sma(n) { const o = new Array(K.length).fill(null); let s = 0; for (let i = 0; i < K.length; i++) { s += K[i].c; if (i >= n) s -= K[i - n].c; if (i >= n - 1) o[i] = s / n; } return o; }
   async function loadCandles() {
     const coin = SEL, iv = IV; $('#cload').style.opacity = 1; $('#cload').textContent = 'Loading chart…';
-    try { const k = await M.candles(coin, iv, CN[iv]); if (coin !== SEL || iv !== IV) return; K = k; view.n = Math.min(K.length, 140); view.end = 0; MA20 = sma(20); MA50 = sma(50);
+    try { const k = await M.candles(coin, iv, CN[iv]); if (coin !== SEL || iv !== IV) return; K = k; view.n = Math.min(K.length, 140); view.end = 0; MA20 = sma(20); MA50 = sma(50); AN = M.RM ? 0 : performance.now();
       $('#cload').style.opacity = K.length ? 0 : 1; if (!K.length) $('#cload').textContent = 'No candles for this market yet.'; draw(); }
     catch (e) { $('#cload').textContent = 'Couldn\'t load the chart. Retrying…'; setTimeout(() => { if (coin === SEL && iv === IV) loadCandles(); }, 5000); }
   }
@@ -78,10 +78,12 @@
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const tlab = t => IV === '1d' || IV === '1w' ? MON[t.getUTCMonth()] + ' ' + t.getUTCDate() : IV === '4h' ? (t.getUTCMonth() + 1) + '/' + t.getUTCDate() + ' ' + String(t.getUTCHours()).padStart(2, '0') + 'h' : t.toISOString().slice(11, 16);
   const tlong = t => MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + (IV === '1d' || IV === '1w' ? ' ' + t.getUTCFullYear() : ' ' + t.toISOString().slice(11, 16) + ' UTC');
+  let AN = 0, AQ = false; const LPD = document.createElement('i'); LPD.className = 'lpd'; $('.cwrap').append(LPD);
   function draw() {
     const d = Math.min(devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    const ap = AN ? Math.min(1, (performance.now() - AN) / 950) : 1; if (ap < 1 && !AQ) { AQ = true; requestAnimationFrame(() => { AQ = false; draw(); }); } if (ap >= 1) AN = 0;
     if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
-    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); if (!K.length) { geo = null; ohlc(null); return; }
+    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); if (!K.length) { geo = null; ohlc(null); LPD.hidden = true; return; }
     const RW = 74, B = 24, T = 10, VH = IND.vol ? (H - B - T) * .16 : 0, PH = H - B - T - VH - (IND.vol ? 6 : 0);
     const n = Math.max(12, Math.min(K.length, Math.round(view.n || 140))); view.n = n; view.end = Math.max(0, Math.min(K.length - n, view.end));
     const i1 = K.length - Math.round(view.end), i0 = Math.max(0, i1 - n), S = K.slice(i0, i1), cw = (W - RW - 8) / n;
@@ -89,20 +91,22 @@
     S.forEach((k, j) => { hi = Math.max(hi, k.h); lo = Math.min(lo, k.l); vm = Math.max(vm, k.v); if (IND.ma20 && MA20[i0 + j] != null) { hi = Math.max(hi, MA20[i0 + j]); lo = Math.min(lo, MA20[i0 + j]); } if (IND.ma50 && MA50[i0 + j] != null) { hi = Math.max(hi, MA50[i0 + j]); lo = Math.min(lo, MA50[i0 + j]); } });
     const pad = (hi - lo) * .07 || hi * .01; hi += pad; lo -= pad;
     const y = v => T + (hi - v) / (hi - lo) * PH, X = j => 4 + j * cw + cw / 2;
+    const gw = j => { if (ap >= 1) return 1; const l = Math.max(0, Math.min(1, (ap * (n + 14) - j) / 14)); return 1 - Math.pow(1 - l, 3); };
     geo = { i0, S, cw, T, PH, RW, hi, lo };
     g.font = '11px JBM, ui-monospace, monospace'; g.lineWidth = 1; g.textBaseline = 'middle';
     for (const v of nice(lo, hi, Math.max(3, Math.floor(PH / 64)))) { const yy = Math.round(y(v)) + .5; g.strokeStyle = '#121a2b'; g.beginPath(); g.moveTo(0, yy); g.lineTo(W - RW, yy); g.stroke(); g.fillStyle = '#5c6782'; g.fillText(px(v), W - RW + 8, yy); }
     g.textBaseline = 'alphabetic'; const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((W - RW) / 96))));
     S.forEach((k, j) => { if ((i0 + j) % every) return; g.fillStyle = '#5c6782'; const lab = tlab(new Date(k.t)); g.fillText(lab, X(j) - g.measureText(lab).width / 2, H - 7); });
-    if (IND.vol) { const vt = T + PH + 6; S.forEach((k, j) => { const vh = vm ? k.v / vm * VH : 0; g.fillStyle = k.c >= k.o ? 'rgba(69,230,160,.22)' : 'rgba(255,107,120,.22)'; g.fillRect(X(j) - cw * .34, vt + VH - vh, Math.max(1, cw * .68), vh); }); }
-    if (TYPE === 'line') { g.beginPath(); S.forEach((k, j) => j ? g.lineTo(X(j), y(k.c)) : g.moveTo(X(j), y(k.c))); g.strokeStyle = '#45e6a0'; g.lineWidth = 1.7; g.stroke();
-      g.lineTo(X(S.length - 1), T + PH); g.lineTo(X(0), T + PH); g.closePath(); g.fillStyle = 'rgba(69,230,160,.07)'; g.fill(); g.lineWidth = 1; }
-    else S.forEach((k, j) => { const x = X(j), up = k.c >= k.o, col = up ? '#45e6a0' : '#ff6b78', bw = Math.max(1, cw * .64), b0 = y(Math.max(k.o, k.c)), b1 = y(Math.min(k.o, k.c));
-      g.strokeStyle = col; g.beginPath(); g.moveTo(Math.round(x) + .5, y(k.h)); g.lineTo(Math.round(x) + .5, y(k.l)); g.stroke(); g.fillStyle = col; g.fillRect(x - bw / 2, b0, bw, Math.max(1, b1 - b0)); });
-    const ma = (A, col) => { g.beginPath(); let on = false; S.forEach((_, j) => { const v = A[i0 + j]; if (v == null) return; on ? g.lineTo(X(j), y(v)) : g.moveTo(X(j), y(v)); on = true; }); g.strokeStyle = col; g.lineWidth = 1.4; g.stroke(); g.lineWidth = 1; };
+    if (IND.vol) { const vt = T + PH + 6; S.forEach((k, j) => { const vh = vm ? k.v / vm * VH * gw(j) : 0; g.fillStyle = k.c >= k.o ? 'rgba(69,230,160,.22)' : 'rgba(255,107,120,.22)'; g.fillRect(X(j) - cw * .34, vt + VH - vh, Math.max(1, cw * .68), vh); }); }
+    if (TYPE === 'line') { g.save(); if (ap < 1) { g.beginPath(); g.rect(0, 0, 4 + ap * (W - RW), H); g.clip(); } g.beginPath(); S.forEach((k, j) => j ? g.lineTo(X(j), y(k.c)) : g.moveTo(X(j), y(k.c))); g.strokeStyle = '#45e6a0'; g.lineWidth = 1.7; g.stroke();
+      g.lineTo(X(S.length - 1), T + PH); g.lineTo(X(0), T + PH); g.closePath(); g.fillStyle = 'rgba(69,230,160,.07)'; g.fill(); g.lineWidth = 1; g.restore(); }
+    else S.forEach((k, j) => { const e = gw(j); if (e <= 0) return; const x = X(j), up = k.c >= k.o, col = up ? '#45e6a0' : '#ff6b78', bw = Math.max(1, cw * .64), m = y((k.o + k.c) / 2), sc = v => m + (y(v) - m) * e, b0 = sc(Math.max(k.o, k.c)), b1 = sc(Math.min(k.o, k.c));
+      g.globalAlpha = e; g.strokeStyle = col; g.beginPath(); g.moveTo(Math.round(x) + .5, sc(k.h)); g.lineTo(Math.round(x) + .5, sc(k.l)); g.stroke(); g.fillStyle = col; g.fillRect(x - bw / 2, b0, bw, Math.max(1, b1 - b0)); g.globalAlpha = 1; });
+    const ma = (A, col) => { g.beginPath(); let on = false; S.forEach((_, j) => { const v = A[i0 + j]; if (v == null || gw(j) < .6) return; on ? g.lineTo(X(j), y(v)) : g.moveTo(X(j), y(v)); on = true; }); g.strokeStyle = col; g.lineWidth = 1.4; g.stroke(); g.lineWidth = 1; };
     if (IND.ma50) ma(MA50, '#7fa3ff'); if (IND.ma20) ma(MA20, '#f2c94c');
     const last = K[K.length - 1], up = R ? R.ch >= 0 : last.c >= last.o, ly = Math.round(y(last.c)) + .5;
     if (ly > T && ly < T + PH) { g.setLineDash([3, 4]); g.strokeStyle = up ? 'rgba(69,230,160,.65)' : 'rgba(255,107,120,.65)'; g.beginPath(); g.moveTo(0, ly); g.lineTo(W - RW, ly); g.stroke(); g.setLineDash([]); }
+    const lj = K.length - 1 - i0; LPD.hidden = !(ap >= 1 && lj >= 0 && lj < S.length && ly > T && ly < T + PH); if (!LPD.hidden) { LPD.style.transform = `translate(${X(lj).toFixed(1)}px,${ly.toFixed(1)}px)`; LPD.classList.toggle('dn', !up); }
     const lc = Math.max(T + 10, Math.min(T + PH - 10, ly)); g.textBaseline = 'middle'; g.fillStyle = up ? '#45e6a0' : '#ff6b78'; g.fillRect(W - RW + 2, lc - 10, RW - 4, 20); g.fillStyle = up ? '#04140c' : '#1d0508'; g.fillText(px(last.c), W - RW + 7, lc);
     if (HOV.j >= 0 && HOV.j < S.length) { const x = Math.round(X(HOV.j)) + .5; g.strokeStyle = 'rgba(233,238,246,.25)'; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke();
       if (HOV.y > T && HOV.y < T + PH) { const hy = Math.round(HOV.y) + .5, v = hi - (HOV.y - T) / PH * (hi - lo); g.beginPath(); g.moveTo(0, hy); g.lineTo(W - RW, hy); g.stroke(); g.setLineDash([]); g.fillStyle = '#26314a'; g.fillRect(W - RW + 2, hy - 10, RW - 4, 20); g.fillStyle = '#e9eef6'; g.fillText(px(v), W - RW + 7, hy); }
@@ -118,8 +122,8 @@
   const endDrag = () => { if (drag) { drag = null; cv.classList.remove('drag'); } }; addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
   cv.addEventListener('wheel', e => { if (!K.length) return; e.preventDefault(); view.n = Math.max(12, Math.min(K.length, view.n * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); draw(); }, { passive: false });
   cv.addEventListener('dblclick', () => { view.n = Math.min(K.length, 140); view.end = 0; draw(); });
-  $('#iv').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#iv button').forEach(x => x.classList.toggle('on', x === b)); IV = b.dataset.i; K = []; draw(); loadCandles(); });
-  $('#ct').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#ct button').forEach(x => x.classList.toggle('on', x === b)); TYPE = b.dataset.t; draw(); });
+  $('#iv').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#iv button').forEach(x => x.classList.toggle('on', x === b)); IV = b.dataset.i; K = []; draw(); loadCandles(); subCandle(); });
+  $('#ct').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#ct button').forEach(x => x.classList.toggle('on', x === b)); TYPE = b.dataset.t; AN = M.RM ? 0 : performance.now(); draw(); });
   $('#ind').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; IND[b.dataset.k] = !IND[b.dataset.k]; b.classList.toggle('on', IND[b.dataset.k]); draw(); });
 
   // ---------- order book, trades, depth ----------
@@ -128,22 +132,34 @@
   function fill(el, lv, rev, tot, mx, avg) { const N = lv.length;
     while (el.children.length < N) { const d = document.createElement('div'); d.className = 'lr'; d.innerHTML = '<i></i><span></span><span class="r"></span><span class="r mu"></span>'; el.append(d); }
     while (el.children.length > N) el.lastChild.remove();
-    [...el.children].forEach((d, j) => { const i = rev ? N - 1 - j : j, l = lv[i]; d.dataset.px = l.px; d.children[0].style.width = (tot[i] / mx * 100).toFixed(1) + '%'; d.children[1].textContent = px(+l.px); d.children[2].textContent = fmtSz(+l.sz); d.children[3].textContent = fmtSz(tot[i]); d.classList.toggle('big', +l.sz > avg * 3); }); }
-  function renderBook() { if (!BOOK || BV !== 'book') return; const [bids, asks] = BOOK.levels, room = Math.floor(($('#asks').clientHeight || 220) / 21), N = Math.max(4, Math.min(20, room));
+    [...el.children].forEach((d, j) => { const i = rev ? N - 1 - j : j, l = lv[i], same = d.dataset.px === l.px, was = +d.dataset.sz;
+      if (same && was !== +l.sz && !M.RM) d.animate([{ background: +l.sz > was ? (rev ? 'rgba(255,107,120,.2)' : 'rgba(69,230,160,.2)') : 'rgba(233,238,246,.1)' }, { background: 'rgba(0,0,0,0)' }], { duration: 700, easing: 'ease-out' });
+      d.dataset.px = l.px; d.dataset.sz = l.sz; d.children[0].style.width = (tot[i] / mx * 100).toFixed(1) + '%'; d.children[1].textContent = px(+l.px); d.children[2].textContent = fmtSz(+l.sz); d.children[3].textContent = fmtSz(tot[i]); d.classList.toggle('big', +l.sz > avg * 3); }); }
+  function renderBook() { if (!BOOK || BV !== 'book') return; const [bids, asks] = BOOK.levels, room = Math.floor(($('#asks').clientHeight || 220) / 22), N = Math.max(4, Math.min(20, room));
     const A = asks.slice(0, N), Bd = bids.slice(0, N); let ca = 0, cb = 0; const ta = A.map(l => ca += +l.sz), tb = Bd.map(l => cb += +l.sz), mx = Math.max(ca, cb) || 1, avg = (ca + cb) / Math.max(1, A.length + Bd.length);
     fill($('#asks'), A, true, ta, mx, avg); fill($('#bids'), Bd, false, tb, mx, avg);
-    if (A[0] && Bd[0]) { const a = +A[0].px, b = +Bd[0].px, mid = (a + b) / 2; $('#spread').innerHTML = `<b>${px(mid)}</b><span>spread ${px(a - b)} · ${((a - b) / mid * 1e4).toFixed(2)} bps</span>`; }
+    if (A[0] && Bd[0]) { const a = +A[0].px, b = +Bd[0].px, mid = (a + b) / 2, sp = $('#spread'); if (!sp.firstElementChild || sp.firstElementChild.tagName !== 'B') sp.innerHTML = '<b></b><span></span>';
+      const mb = sp.firstElementChild, last = +mb.dataset.v || 0; roll(mb, px(mid)); if (last && mid !== last) flash(mb, mid - last); mb.dataset.v = mid; sp.lastElementChild.textContent = `spread ${px(a - b)} · ${((a - b) / mid * 1e4).toFixed(2)} bps`; }
     const bn = Bd.reduce((s, l) => s + +l.sz * +l.px, 0), an = A.reduce((s, l) => s + +l.sz * +l.px, 0), sh = bn + an ? bn / (bn + an) : .5;
     $('#imbI').style.width = (sh * 100).toFixed(1) + '%'; $('#imbB').textContent = 'Bids ' + Math.round(sh * 100) + '%'; $('#imbA').textContent = Math.round((1 - sh) * 100) + '% asks'; }
-  $('#grp').addEventListener('change', e => { GRP = +e.target.value; bookNow(); });
+  $('#grp').addEventListener('change', e => { GRP = +e.target.value; $('#asks').textContent = ''; $('#bids').textContent = ''; bookNow(); subBook(); });
   ['#asks', '#bids'].forEach(s => $(s).addEventListener('click', e => { const d = e.target.closest('.lr'); if (d && d.dataset.px) setLimit(+d.dataset.px); }));
-  $('#bt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; BV = b.dataset.v; $$('#bt button').forEach(x => x.classList.toggle('on', x === b)); $$('.bkv').forEach(v => v.hidden = v.dataset.v !== BV); renderBook(); depth(); if (BV === 'trades') tradesNow(); });
-  let lastT = 0;
-  async function tradesNow(reset) { const coin = SEL; try { const t = await M.trades(coin); if (coin !== SEL) return; if (reset) lastT = 0;
-    const T = t.slice(0, 40), vs = T.map(x => +x.px * +x.sz), mx = Math.max(...vs, 1);
-    $('#trades').innerHTML = T.map((x, i) => `<div class="lr ${vs[i] >= 1e5 ? 'wh' : ''}" style="${lastT && x.time > lastT ? '' : 'animation:none'}"><i style="width:${(vs[i] / mx * 100).toFixed(1)}%;background:${x.side === 'B' ? 'var(--up)' : 'var(--dn)'}"></i><span class="${x.side === 'B' ? 'up' : 'dn'}">${px(+x.px)}</span><span class="r">${fmtSz(+x.sz)}</span><span class="r mu">${new Date(x.time).toISOString().slice(11, 19)}</span></div>`).join('');
-    lastT = Math.max(lastT, ...T.map(x => x.time)); const all = vs.reduce((a, v) => a + v, 0), buy = T.reduce((a, x, i) => a + (x.side === 'B' ? vs[i] : 0), 0);
-    $('#tSum').innerHTML = `<span>Last ${T.length} trades · ${usd(all)}</span><span class="up">${all ? Math.round(buy / all * 100) : 50}% buys</span>`; } catch (e) { } }
+  $('#bt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; BV = b.dataset.v; $$('#bt button').forEach(x => x.classList.toggle('on', x === b)); $$('.bkv').forEach(v => v.hidden = v.dataset.v !== BV); renderBook(); depth(); if (BV === 'trades') { renderTrades(); tradesNow(); } });
+  let TR = [];
+  const tk2 = x => x.tid != null ? 't' + x.tid : x.time + '|' + x.px + '|' + x.sz;
+  function addTrades(list) { const seen = new Set(TR.map(tk2)), add = (list || []).filter(x => !seen.has(tk2(x))); if (!add.length) return;
+    TR = add.concat(TR).sort((a, b) => b.time - a.time).slice(0, 60); renderTrades(); }
+  async function tradesNow(reset) { const coin = SEL; try { const t = await M.trades(coin); if (coin !== SEL) return; if (reset) TR = []; addTrades(t); } catch (e) { } }
+  function renderTrades() { if (BV !== 'trades') return; const el = $('#trades'), T = TR.slice(0, 40); if (!T.length) return;
+    const have = new Map([...el.children].map(d => [d.dataset.k, d])), top = T.findIndex(x => have.has(tk2(x))), anim = top > 0 && el.children.length > 0;
+    const mk = x => { const d = document.createElement('div'); d.dataset.k = tk2(x); d.dataset.v = +x.px * +x.sz; d.dataset.s = x.side; d.className = 'lr' + (+x.px * +x.sz >= 1e5 ? ' wh' : '') + (anim ? ' nw' : '');
+      d.innerHTML = `<i></i><span class="${x.side === 'B' ? 'up' : 'dn'}">${px(+x.px)}</span><span class="r">${fmtSz(+x.sz)}</span><span class="r mu">${new Date(x.time).toISOString().slice(11, 19)}</span>`; return d; };
+    if (top < 0) el.replaceChildren(...T.map(mk)); else { for (let i = top - 1; i >= 0; i--) el.prepend(mk(T[i])); }
+    while (el.children.length > 40) el.lastChild.remove();
+    const rows = [...el.children], vs = rows.map(d => +d.dataset.v), mx = Math.max(...vs, 1);
+    rows.forEach((d, i) => { d.children[0].style.cssText = `width:${(vs[i] / mx * 100).toFixed(1)}%;background:${d.dataset.s === 'B' ? 'var(--up)' : 'var(--dn)'}`; });
+    const all = vs.reduce((a, v) => a + v, 0), buy = rows.reduce((a, d, i) => a + (d.dataset.s === 'B' ? vs[i] : 0), 0);
+    $('#tSum').innerHTML = `<span>Last ${rows.length} trades · ${usd(all)}</span><span class="up">${all ? Math.round(buy / all * 100) : 50}% buys</span>`; }
   const dcv = $('#dcv'), dg = dcv.getContext('2d');
   function depth() { if (!BOOK || BV !== 'depth') return; const d = Math.min(devicePixelRatio || 1, 2), W = dcv.clientWidth, H = dcv.clientHeight; if (!W || !H) return;
     dcv.width = W * d; dcv.height = H * d; dg.setTransform(d, 0, 0, d, 0, 0); dg.clearRect(0, 0, W, H);
@@ -170,10 +186,10 @@
       deep = got < need * .999999; fp = got ? cost / got : mid; imp = (fp - mid) / mid * (SIDE === 'long' ? 1 : -1); }
     if (OT === 'limit') fp = +$('#tPx').value || mid;
     const mmr = .5 / r.lev, liq = SIDE === 'long' ? fp * (1 - (1 / L - mmr)) : fp * (1 + (1 / L - mmr)), rate = OT === 'market' ? .00045 : .00015, fundH = S * r.fund * (SIDE === 'long' ? -1 : 1);
-    $('#oQty').textContent = S && fp ? (S / fp).toLocaleString('en-US', { maximumFractionDigits: Math.min(6, r.szDec != null ? r.szDec : 4) }) + ' ' + r.sym : '—';
-    $('#oFillL').textContent = OT === 'market' ? 'Est. fill price' : 'Limit price'; $('#oFill').textContent = px(fp);
+    roll($('#oQty'), S && fp ? (S / fp).toLocaleString('en-US', { maximumFractionDigits: Math.min(6, r.szDec != null ? r.szDec : 4) }) + ' ' + r.sym : '—');
+    $('#oFillL').textContent = OT === 'market' ? 'Est. fill price' : 'Limit price'; roll($('#oFill'), px(fp));
     $('#oSlip').textContent = OT !== 'market' ? 'none, it rests on the book' : deep ? 'beyond the top 20 levels' : (imp * 100).toFixed(3) + '%';
-    $('#oMg').textContent = usd2(S / L); $('#oLiq').textContent = L <= 1 && SIDE === 'long' ? 'none at 1×' : px(liq);
+    roll($('#oMg'), usd2(S / L)); roll($('#oLiq'), L <= 1 && SIDE === 'long' ? 'none at 1×' : px(liq));
     $('#oFee').textContent = usd2(S * rate) + ' · ' + (rate * 100).toFixed(3) + '%';
     const of = $('#oFund'); of.textContent = (fundH >= 0 ? '+' : '−') + usd2(Math.abs(fundH)) + (fundH >= 0 ? ' to you' : ' you pay'); of.className = 'mono ' + cls(fundH);
     const go = $('#tGo'); go.href = 'https://app.hyperliquid.xyz/trade/' + encodeURIComponent(r.coin); go.innerHTML = `${SIDE === 'long' ? 'Long' : 'Short'} ${esc(r.sym)} on Hyperliquid <span class="ar">↗</span>`; go.classList.toggle('short', SIDE === 'short');
@@ -208,7 +224,7 @@
     if (!/^0x[0-9a-f]{40}$/.test(a)) { $('#lout').innerHTML = '<div class="empty">That isn\'t a Hyperliquid address. It starts with 0x and has 40 characters after it.</div>'; return; }
     store.set('mrkts:addr', a); $('#lout').innerHTML = '<div class="empty">Reading positions from Hyperliquid…</div>';
     try { const { value, pos } = pre || await M.account(a); const mk = c => (BY.get(c) || {}).px, up = pos.reduce((s, p) => s + +p.unrealizedPnl, 0);
-      $('#lout').innerHTML = (note ? `<p class="pnote">${note}</p>` : '') + `<div class="acct"><span>Account <b>${short(a)}</b></span><span>Value <b>${usd(value)}</b></span><span>Open positions <b>${pos.length}</b></span><span>Unrealized <b class="${cls(up)}">${usd(up, true)}</b></span></div>` +
+      $('#lout').innerHTML = (note ? `<p class="pnote">${note}</p>` : '') + `<div class="acct"><span>Account <b>${short(a)}</b></span><span>Perp account <b>${usd(value)}</b></span><span>Open positions <b>${pos.length}</b></span><span>Unrealized <b class="${cls(up)}">${usd(up, true)}</b></span><a class="vfy" href="https://app.hyperliquid.xyz/explorer/address/${a}" target="_blank" rel="noopener">Verify on Hyperliquid ↗</a></div>` +
         (pos.length ? `<table class="tbl"><thead><tr><th>Market</th><th>Side</th><th class="r">Size</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">Value</th><th class="r">Unrealized</th><th class="r">Leverage</th><th class="r">Liq.</th></tr></thead><tbody>${pos.map(p => { const s = +p.szi;
           return `<tr><td><a class="pmk" href="?m=${encodeURIComponent(p.coin)}" data-go="${esc(p.coin)}">${M.logo(p.coin, p.coin, 'sm')}${esc(p.coin.includes(':') ? p.coin.split(':')[1] + ' · ' + p.coin.split(':')[0] : p.coin)}</a></td><td class="${s > 0 ? 'up' : 'dn'}">${s > 0 ? 'Long' : 'Short'}</td><td class="r mono">${Math.abs(s).toLocaleString('en-US', { maximumFractionDigits: 4 })}</td><td class="r mono">${px(+p.entryPx)}</td><td class="r mono">${px(mk(p.coin))}</td><td class="r mono">${usd(+p.positionValue)}</td><td class="r mono ${cls(+p.unrealizedPnl)}">${usd(+p.unrealizedPnl, true)}</td><td class="r mono">${p.leverage ? p.leverage.value + '× ' + p.leverage.type : '—'}</td><td class="r mono">${p.liquidationPx ? px(+p.liquidationPx) : '—'}</td></tr>`; }).join('')}</tbody></table>`
           : '<div class="empty">No open positions right now.</div>');
@@ -228,10 +244,11 @@
     } catch (e) { $('#lout').innerHTML = '<div class="empty">The leaderboard isn\'t reachable right now. Paste any address above.</div>'; } }
   // the leaderboard tab: this month's top traders; click one to open their positions
   async function leaders() { try { const d = await M.top(), T = (d.top && d.top.month || []).slice(0, 12); if (!T.length) throw 0;
-      $('#ldr').innerHTML = `<table class="tbl"><thead><tr><th>#</th><th>Trader</th><th class="r">Profit, 30 days</th><th class="r">Return</th><th class="r hm">Account</th><th class="r hm">Profit, all time</th><th></th></tr></thead><tbody>${T.map((t, i) =>
-        `<tr class="r1" data-a="${t.a}"><td class="mono">${i + 1}</td><td><b>${esc(t.n || short(t.a))}</b><br><small class="mono di">${short(t.a)}</small></td><td class="r mono ${cls(t.pnl)}">${usd(t.pnl, true)}</td><td class="r mono ${cls(t.roi)}">${pct(t.roi)}</td><td class="r mono hm">${usd(t.av)}</td><td class="r mono hm ${cls(t.all)}">${usd(t.all, true)}</td><td class="r"><span class="lnk">Positions →</span></td></tr>`).join('')}</tbody></table>`;
+      $('#ldr').innerHTML = `<table class="tbl"><thead><tr><th>#</th><th>Trader</th><th class="r">Profit, 30 days</th><th class="r">Return</th><th class="r hm">Account value</th><th class="r hm">Profit, all time</th><th></th><th></th></tr></thead><tbody>${T.map((t, i) =>
+        `<tr class="r1" data-a="${t.a}"><td class="mono">${i + 1}</td><td><b>${esc(t.n || short(t.a))}</b><br><small class="mono di">${short(t.a)}</small></td><td class="r mono ${cls(t.pnl)}">${usd(t.pnl, true)}</td><td class="r mono ${cls(t.roi)}">${pct(t.roi)}</td><td class="r mono hm">${usd(t.av)}</td><td class="r mono hm ${cls(t.all)}">${usd(t.all, true)}</td><td class="r"><span class="lnk">Positions →</span></td><td class="r"><a class="vfy" href="https://app.hyperliquid.xyz/explorer/address/${t.a}" target="_blank" rel="noopener" title="Open this account on Hyperliquid's explorer">Verify ↗</a></td></tr>`).join('')}</tbody></table>
+        <p class="fine2">Every trader here is a real Hyperliquid account from Hyperliquid's public leaderboard. Verify opens the same address on Hyperliquid's own explorer.</p>`;
     } catch (e) { $('#ldr').innerHTML = '<div class="empty">The leaderboard isn\'t reachable right now.</div>'; } }
-  $('#ldr').addEventListener('click', e => { const r = e.target.closest('[data-a]'); if (!r) return; $('#addr').value = r.dataset.a; lookup(r.dataset.a); $('#bpt [data-v="pos"]').click(); });
+  $('#ldr').addEventListener('click', e => { if (e.target.closest('a.vfy')) return; const r = e.target.closest('[data-a]'); if (!r) return; $('#addr').value = r.dataset.a; lookup(r.dataset.a); $('#bpt [data-v="pos"]').click(); });
   $('#topT').addEventListener('click', async () => { $('#lout').innerHTML = '<div class="empty">Finding this month\'s top trader…</div>'; try { const d = await M.top(), t = d.top && d.top.month && d.top.month[0]; if (!t) throw 0; $('#addr').value = t.a; lookup(t.a); } catch (e) { $('#lout').innerHTML = '<div class="empty">The leaderboard isn\'t reachable right now. Try again in a moment.</div>'; } });
 
   // ---------- every market: the picker ----------
@@ -243,7 +260,7 @@
     const L = ALL.filter(r => (PC === 'All' || (PC === 'Fav' ? FAV.includes(r.coin) : r.cat === PC)) && (!q || r.sym.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.coin.toLowerCase().includes(q) || (r.dexName || '').toLowerCase().includes(q)));
     return L.sort((a, b) => { const x = key === 'sym' ? a.sym.localeCompare(b.sym) : (a[key] || 0) - (b[key] || 0); return key === 'sym' ? -x * PD : x * PD; }); }
   function pkRender() { PR = pkRows(); PH = Math.max(0, Math.min(PH, PR.length - 1)); $('#pn').textContent = PR.length + ' of ' + ALL.length;
-    $('#pr').innerHTML = PR.length ? PR.map((r, i) => `<tr class="r1 ${i === PH ? 'hi' : ''}" data-c="${esc(r.coin)}"><td class="st"><button class="star ${FAV.includes(r.coin) ? 'on' : ''}" data-f="${esc(r.coin)}" aria-label="Favourite ${esc(r.sym)}">${FAV.includes(r.coin) ? '★' : '☆'}</button></td><td><span class="mk2">${M.logo(r.coin, r.sym, 'md')}<span><b>${esc(r.sym)}</b> ${dexTag(r)}<br><small>${esc(r.name === r.sym ? r.cat : r.name)}</small></span></span></td><td class="r mono" data-p="${esc(r.coin)}">${px(r.px)}</td><td class="r mono ${cls(r.ch)}">${pct(r.ch)}</td><td class="r mono">${usd(r.vol)}</td><td class="r mono hm">${usd(r.oi)}</td><td class="r mono hm ${cls(r.fund)}">${(r.fund * 24 * 365 * 100).toFixed(1)}%</td><td class="r mono hm">${r.lev}×</td></tr>`).join('')
+    $('#pr').innerHTML = PR.length ? PR.map((r, i) => `<tr class="r1 ${i === PH ? 'hi' : ''}" data-c="${esc(r.coin)}" style="animation-delay:${Math.min(i, 16) * 16}ms"><td class="st"><button class="star ${FAV.includes(r.coin) ? 'on' : ''}" data-f="${esc(r.coin)}" aria-label="Favourite ${esc(r.sym)}">${FAV.includes(r.coin) ? '★' : '☆'}</button></td><td><span class="mk2">${M.logo(r.coin, r.sym, 'md')}<span><b>${esc(r.sym)}</b> ${dexTag(r)}<br><small>${esc(r.name === r.sym ? r.cat : r.name)}</small></span></span></td><td class="r mono" data-p="${esc(r.coin)}">${px(r.px)}</td><td class="r mono ${cls(r.ch)}">${pct(r.ch)}</td><td class="r mono">${usd(r.vol)}</td><td class="r mono hm">${usd(r.oi)}</td><td class="r mono hm ${cls(r.fund)}">${(r.fund * 24 * 365 * 100).toFixed(1)}%</td><td class="r mono hm">${r.lev}×</td></tr>`).join('')
       : `<tr><td colspan="8" class="empty">${PC === 'Fav' ? 'No favourites yet. Tap ☆ on any market.' : 'No market matches that.'}</td></tr>`; }
   function openPk(c) { if (!ALL.length) return; if (c) PC = c; cats(); PQ = ''; $('#pq').value = ''; PH = 0; pkRender(); $('#pk').hidden = false; document.body.style.overflow = 'hidden'; setTimeout(() => $('#pq').focus(), 30); }
   function closePk() { $('#pk').hidden = true; document.body.style.overflow = ''; }
@@ -264,18 +281,38 @@
     else if (/^[1-7]$/.test(e.key)) { const b = $$('#iv button')[+e.key - 1]; if (b) b.click(); } });
 
   // ---------- live ----------
-  async function poll() { let mid; try { mid = await M.mids(); } catch (e) { return; }
-    for (const r of ALL) { const v = +mid[r.coin]; if (!(v > 0) || v === r.px) continue; const dir = v - r.px; r.px = v; r.ch = r.prev ? (v - r.prev) / r.prev : r.ch;
-      $$(`[data-p="${CSS.escape(r.coin)}"]`).forEach(el => roll(el, px(v))); $$(`[data-ch="${CSS.escape(r.coin)}"]`).forEach(el => { el.textContent = pct(r.ch); el.className = cls(r.ch); });
-      if (r.coin === SEL) { roll($('#hPx'), px(v)); flash($('#hPx'), dir); const c = $('#hCh'); c.textContent = pct(r.ch); c.className = 'mono ' + cls(r.ch); const k = K[K.length - 1]; if (k) { k.c = v; k.h = Math.max(k.h, v); k.l = Math.min(k.l, v); draw(); } } } }
+  // The market you're on streams over Hyperliquid's websocket: its book, its trades, its candles and its stats, as they
+  // happen, and every market's price streams too. Each stream falls back to polling while the socket is down or quiet.
+  let SB = null, ST = null, SK = null, SC = null, SQ = null, bq = 0; let MQ = {}, mqT = 0;
+  const off = h => { if (h) h.off(); };
+  let bt = 0; function beat() { const n = performance.now(), i = $('.bkh .live i'); if (!i || M.RM || n - bt < 260) return; bt = n; i.animate([{ transform: 'scale(1.8)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); }
+  function subBook() { off(SB); const coin = SEL; if (!coin) return; SB = M.ws.sub(GRP ? { type: 'l2Book', coin, nSigFigs: GRP, fast: true } : { type: 'l2Book', coin, fast: true }, d => { if (coin !== SEL || !d.levels) return; BOOK = d; beat(); renderBook(); depth(); ticket(); }); }
+  function subTrades() { off(ST); const coin = SEL; if (!coin) return; ST = M.ws.sub({ type: 'trades', coin }, d => { if (coin === SEL) addTrades(d); }); }
+  function subCandle() { off(SK); const coin = SEL, iv = IV; if (!coin) return; SK = M.ws.sub({ type: 'candle', coin, interval: iv }, d => { if (coin !== SEL || iv !== IV || !K.length) return;
+    const c = { t: d.t, o: +d.o, h: +d.h, l: +d.l, c: +d.c, v: +d.v }, L = K[K.length - 1]; if (c.t === L.t) K[K.length - 1] = c; else if (c.t > L.t) { K.push(c); if (view.end > 0) view.end++; } else return;
+    MA20 = sma(20); MA50 = sma(50); if (!AN) draw(); }); }
+  function subCtx() { off(SC); const coin = SEL; if (!coin) return; SC = M.ws.sub({ type: 'activeAssetCtx', coin }, d => { const x = d.ctx, r = BY.get(coin); if (!x || !r) return;
+    const mk = +x.markPx || r.mark; r.mark = mk; r.oracle = +x.oraclePx || r.oracle; if (x.funding != null) r.fund = +x.funding; if (x.openInterest != null) r.oi = +x.openInterest * mk; r.vol = +x.dayNtlVlm || r.vol; r.prev = +x.prevDayPx || r.prev;
+    if (coin === SEL) { head(); if (BPV === 'info') info(); } }); }
+  // the best bid and ask of the market you're on, several times a second: its price moves with them
+  function subBbo() { off(SQ); const coin = SEL; if (!coin) return; SQ = M.ws.sub({ type: 'bbo', coin }, d => { const [b, a] = d.bbo || [], n = performance.now(); if (coin !== SEL || !b || !a || n - bq < 250) return; bq = n; price(R, (+b.px + +a.px) / 2); }); }
+  // prices: the market you're on moves on every update; everything else on screen catches up about once a second
+  function onMids(mids) { const r0 = R; if (r0 && mids[r0.coin] != null) price(r0, +mids[r0.coin]); Object.assign(MQ, mids); if (!mqT) mqT = setTimeout(flushMids, 1000); }
+  function flushMids() { mqT = 0; const q = MQ; MQ = {}; for (const r of ALL) { if (r === R || q[r.coin] == null) continue; price(r, +q[r.coin]); } }
+  function price(r, v) { if (!(v > 0) || v === r.px) return; const dir = v - r.px; r.px = v; r.ch = r.prev ? (v - r.prev) / r.prev : r.ch;
+    $$(`[data-p="${CSS.escape(r.coin)}"]`).forEach(el => { roll(el, px(v)); if (el.closest('.strip')) flash(el, dir); }); $$(`[data-ch="${CSS.escape(r.coin)}"]`).forEach(el => { el.textContent = pct(r.ch); el.className = cls(r.ch); });
+    if (r.coin === SEL) { roll($('#hPx'), px(v)); flash($('#hPx'), dir); const c = $('#hCh'); c.textContent = pct(r.ch); c.className = 'mono ' + cls(r.ch); const k = K[K.length - 1]; if (k && quiet(SK, 5000)) { k.c = v; k.h = Math.max(k.h, v); k.l = Math.min(k.l, v); if (!AN) draw(); } } }
+  async function poll() { let mid; try { mid = await M.mids(); } catch (e) { return; } onMids(mid); }
   async function ctx() { if (!R) return; const dex = R.dex; try { const [meta, c] = await M.info(dex ? { type: 'metaAndAssetCtxs', dex } : { type: 'metaAndAssetCtxs' });
     meta.universe.forEach((u, i) => { const r = BY.get(u.name), x = c[i]; if (!r || !x) return; const mk = +x.markPx || r.mark; r.mark = mk; r.oracle = +x.oraclePx || r.oracle; r.fund = +x.funding || 0; r.oi = (+x.openInterest || 0) * mk; r.vol = +x.dayNtlVlm || r.vol; r.prev = +x.prevDayPx || r.prev; });
     head(); if (BPV === 'info') info(); ticket(); } catch (e) { } }
+  const quiet = (h, ms) => !(h && h.fresh(ms));
+  let tpoll = 0;
   setInterval(() => { if (live() && SEL) poll(); }, 3000);
-  setInterval(() => { if (live() && SEL) bookNow(); }, 2000);
-  setInterval(() => { if (live() && SEL && BV === 'trades') tradesNow(); }, 2500);
-  setInterval(() => { if (live() && SEL) tailCandles(); }, 15000);
-  setInterval(() => { if (live() && SEL) ctx(); }, 30000);
+  setInterval(() => { if (live() && SEL && quiet(SB, 6000)) bookNow(); }, 2000);
+  setInterval(() => { if (!live() || !SEL || BV !== 'trades') return; const up = M.ws.up(); if (!quiet(ST, up ? 30000 : 6000) || (up && Date.now() - tpoll < 10000)) return; tpoll = Date.now(); tradesNow(); }, 2500);
+  setInterval(() => { if (live() && SEL && quiet(SK, 30000)) tailCandles(); }, 15000);
+  setInterval(() => { if (live() && SEL) ctx(); }, 60000);
   setInterval(() => { if (live() && SEL) day(); }, 300000);
   let rz = 0; addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { draw(); renderBook(); depth(); fdraw(); }); });
   init();

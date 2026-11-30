@@ -49,3 +49,11 @@ body { overflow: hidden; }
 
 @media (max-width: 640px) { .slog { font-size: 18px; } .go, .go2 { height: 50px; padding: 0 22px; font-size: 15px; } .bts { margin-top: 28px; } .lc2 { font-size: 11px; } .lc2 b { font-size: 11.5px; } }
 @media (prefers-reduced-motion: reduce) { .mk .mp, .mk .mw { stroke-dashoffset: 0; } .mk .mc { transform: none; } .wm span, .slog, .slog .tw, .go, .go2, .sky .img { opacity: 1; transform: none; filter: none; translate: none; scale: 1; } .lan { display: none; } }
+
+/* the world, rising out of the sea behind the mark */
+#globe { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* on phones the words sit higher, so the world has room to rise between them and the sea */
+@media (max-width: 760px) { .sc { justify-content: flex-start; padding-top: max(11svh, 72px); } }
+/* the world turns when you drag it */
+@media (hover: hover) and (pointer: fine) { .st { cursor: grab; } body.spin .st { cursor: grabbing; } body.spin { user-select: none; -webkit-user-select: none; } }
+.st { touch-action: none; }

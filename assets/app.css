@@ -147,3 +147,21 @@ input[type=range] { width: 100%; accent-color: #45e6a0; height: 24px; }
 .lnk { color: var(--up); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ldr { overflow-x: auto; } .ldr tr.r1 { cursor: pointer; } .ldr tr.r1:hover { background: rgba(255,255,255,.03); } .ldr td { font-size: 13.5px; } .ldr small { font-size: 11.5px; }
 @media (max-width: 860px) { .ldr .hm { display: none; } }
+
+/* motion: panels rise in, the chart draws itself, prints slide in, levels flash, numbers roll, the last price breathes */
+.th, .strip, .tg > *, .bp, .disc { animation: pin .7s cubic-bezier(.2,.7,.2,1) backwards; }
+.strip { animation-delay: .07s; } .chartc { animation-delay: .13s; } .bk { animation-delay: .2s; } .tk { animation-delay: .27s; } .bp { animation-delay: .34s; } .disc { animation-delay: .42s; }
+@keyframes pin { from { opacity: 0; transform: translateY(16px); } }
+.mkb.sw .mkn, .mkb.sw .ic { animation: swp .45s cubic-bezier(.2,.8,.2,1); } @keyframes swp { from { opacity: 0; transform: translateY(7px); } }
+.tl .lr { animation: none; } .tl .lr.nw { animation: tnw .8s cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes tnw { 0% { opacity: 0; transform: translateY(-9px); background: rgba(127,163,255,.2); } 30% { opacity: 1; transform: none; } 100% { background: rgba(127,163,255,0); } }
+.lpd { position: absolute; left: 0; top: 0; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--up); pointer-events: none; animation: lpd 1.6s ease-out infinite; transition: transform .15s ease; }
+.lpd.dn { background: var(--dn); animation-name: lpd2; } #cv.drag ~ .lpd { transition: none; }
+@keyframes lpd { 0% { box-shadow: 0 0 0 0 rgba(69,230,160,.6); } 100% { box-shadow: 0 0 0 13px rgba(69,230,160,0); } }
+@keyframes lpd2 { 0% { box-shadow: 0 0 0 0 rgba(255,107,120,.6); } 100% { box-shadow: 0 0 0 13px rgba(255,107,120,0); } }
+.bpv:not([hidden]), .bkv:not([hidden]) { animation: tabin .35s ease both; } @keyframes tabin { from { opacity: 0; transform: translateY(6px); } }
+.pkt tr.r1 { animation: rowin .32s ease backwards; } @keyframes rowin { from { opacity: 0; transform: translateY(5px); } }
+.spread b { padding: 1px 5px; border-radius: 6px; margin-left: -5px; }
+.vfy { color: var(--mu); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; } .vfy:hover { color: var(--tx); }
+.acct .vfy { margin-left: auto; } .ldr .fine2 { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .th, .strip, .tg > *, .bp, .disc, .tl .lr.nw, .bpv, .bkv, .pkt tr.r1, .mkb.sw .mkn, .mkb.sw .ic { animation: none !important; } .lpd { animation: none; } }

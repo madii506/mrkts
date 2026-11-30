@@ -266,11 +266,6 @@
     if (nx) { const h = Math.floor(nx.t / 60), m = nx.t % 60; $('#kwNext').textContent = h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h + 'h ' + String(m).padStart(2, '0') + 'm'; $('#kwNexte').textContent = nx.city + ' · ' + nx.c; }
     const ny = EXM.find(x => x[0] === 'NYSE'); M.kset('kwNy', ny[5].reduce((a, [s1, e1]) => a + e1 - s1, 0) * 5 / 60, v => (Math.round(v * 2) / 2).toString(), 'hours of 168'); M.kset('kwMe', 168, v => Math.round(v).toString(), 'hours of 168', 'up'); }
   kfw(); setInterval(kfw, 30000);
-  // the closing line: how many of these exchanges are open right now, and how many markets mrkts has open (all of them)
-  let NM = 0; M.markets().then(A => { NM = A.length; endst(); }).catch(() => { });
-  function endst() { const el = $('#endSt'); if (!el) return; const op = EXM.filter(([, , , , tz, S]) => { const L = loc(tz); return L.d >= 1 && L.d <= 5 && S.some(([a, b]) => L.m >= a && L.m < b); }).length;
-    el.innerHTML = `<b>${new Date().toISOString().slice(11, 16)} UTC</b> · ${op} of ${EXM.length} stock exchanges open · <span class="up">${NM ? 'all ' + NM + ' markets on mrkts open' : 'every market on mrkts open'}</span>`; }
-  endst(); setInterval(endst, 30000);
   size(); marks(); draw(); addEventListener('resize', () => { size(); draw(); });
   new IntersectionObserver(e => { if (!e[0].isIntersecting || shown) return; shown = true; if (RM) return draw(); const t0 = performance.now();
     (function sweep(t) { reveal = Math.min(1, (t - t0) / 1600); draw(); if (reveal < 1) requestAnimationFrame(sweep); })(t0); }, { threshold: .2 }).observe(box);

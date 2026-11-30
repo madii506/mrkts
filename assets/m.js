@@ -74,6 +74,32 @@ const M = (() => {
     const value = st.reduce((a, x) => a + (x ? +x.marginSummary.accountValue : 0), 0);
     return { value, pos };
   }
+  // one shared websocket to Hyperliquid for live streams: trades, books, candles, mids and market stats as they happen.
+  // Each stream remembers when it last delivered, so a page polls the REST API only while the socket is down or quiet.
+  const ws = (() => {
+    const S = new Map(); let so = null, up = false, n = 0, hb = 0, seen = 0;
+    const key = q => [q.type, q.coin || '', q.dex || '', q.interval || '', q.nSigFigs || ''].join('|');
+    const tx = o => { if (up) try { so.send(JSON.stringify(o)); } catch (e) { } };
+    const hit = (f, d) => S.forEach(s => { if (f(s.q)) { s.at = Date.now(); try { s.cb(d); } catch (e) { } } });
+    function open() {
+      if (so || !S.size || typeof WebSocket === 'undefined') return;
+      try { so = new WebSocket('wss://api.hyperliquid.xyz/ws'); } catch (e) { so = null; return; }
+      so.onopen = () => { up = true; n = 0; seen = Date.now(); S.forEach(s => tx({ method: 'subscribe', subscription: s.q })); clearInterval(hb); hb = setInterval(() => tx({ method: 'ping' }), 25000); };
+      so.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } seen = Date.now(); const c = m.channel, d = m.data; if (!d) return;
+        if (c === 'trades' && d.length) hit(q => q.type === 'trades' && q.coin === d[0].coin, d);
+        else if (c === 'l2Book') hit(q => q.type === 'l2Book' && q.coin === d.coin, d);
+        else if (c === 'candle') hit(q => q.type === 'candle' && q.coin === d.s && q.interval === d.i, d);
+        else if (c === 'allMids' && d.mids) hit(q => q.type === 'allMids', d.mids);
+        else if (c === 'bbo') hit(q => q.type === 'bbo' && q.coin === d.coin, d);
+        else if (c === 'activeAssetCtx') hit(q => q.type === 'activeAssetCtx' && q.coin === d.coin, d); };
+      so.onclose = () => { up = false; so = null; clearInterval(hb); if (S.size) setTimeout(open, Math.min(30000, 1500 * 2 ** n++)); };
+      so.onerror = () => { try { so.close(); } catch (x) { } };
+    }
+    function sub(q, cb) { const k = key(q), s = { q, cb, at: 0 }, had = S.has(k); S.set(k, s); if (!had) tx({ method: 'subscribe', subscription: q }); open();
+      return { off() { if (S.get(k) === s) { S.delete(k); tx({ method: 'unsubscribe', subscription: q }); } }, fresh: ms => Date.now() - s.at < ms }; }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) open(); });
+    return { sub, up: () => up && Date.now() - seen < 60000 };
+  })();
   // which stock exchange a HIP-3 stock or index follows, and whether that exchange is open right now
   // (regular weekday hours in local time; holidays are not included)
   const EXS = { NYSE: ['New York Stock Exchange', 'America/New_York', [[570, 960]]], KRX: ['Korea Exchange', 'Asia/Seoul', [[540, 930]]],
@@ -206,5 +232,5 @@ const M = (() => {
   function progress() { const b = document.createElement('div'); b.className = 'prog'; document.body.append(b);
     const f = () => { const h = document.documentElement.scrollHeight - innerHeight; b.style.transform = `scaleX(${h > 0 ? Math.min(1, scrollY / h) : 0})`; }; f(); addEventListener('scroll', f, { passive: true }); }
   addEventListener('DOMContentLoaded', () => { words(); reveal(); hover(); if (!START) progress(); });
-  return { logo, logoIn, conn, cxOpen, venue, session, zone, funding, DEXNAME, $, $$, esc, RM, info, markets, mids, candles, book, trades, account, top, px, pct, usd, short, cls, roll, countTo, flash, reveal, spark, mark, NAMES };
+  return { logo, logoIn, conn, cxOpen, venue, session, zone, funding, DEXNAME, ws, live: () => LIVE, $, $$, esc, RM, info, markets, mids, candles, book, trades, account, top, px, pct, usd, short, cls, roll, countTo, flash, reveal, spark, mark, NAMES };
 })();
