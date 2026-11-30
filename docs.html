@@ -108,11 +108,17 @@
       <h3>Favourites</h3>
       <p>A row of your favourite markets with live prices sits under the header. Tap the star, or press <span class="kbd">F</span>, to add or remove the market you're on. Favourites are saved in your browser.</p>
       <h3>Chart</h3>
-      <p>Candles or a line at 1 minute, 5 minutes, 15 minutes, 1 hour, 4 hours, 1 day or 1 week. Moving averages over 20 and 50 candles, and volume, can be switched on and off. Scroll to zoom, drag to pan, double-click to reset. The last candle moves with the live price.</p>
+      <p>Candles or a line at 1 minute, 5 minutes, 15 minutes, 1 hour, 4 hours, 1 day or 1 week. Moving averages over 20 and 50 candles, and volume, can be switched on and off. Scroll to zoom, drag to pan, double-click to reset. The last candle moves with the live price, and every trade lands on the chart as a bubble at its price, sized by its value, green for a buy and red for a sell.</p>
       <h3>Order book, trades and depth</h3>
       <p>The top of Hyperliquid's book with depth bars, the spread, and how the visible size splits between bids and asks. <b>Group</b> rounds prices to 5, 4 or 3 significant digits. Click any price to put it in the ticket as a limit price. <b>Trades</b> lists the latest prints, sized by value, with large ones marked. <b>Depth</b> draws the cumulative book on both sides of the mid.</p>
       <h3>Order ticket</h3>
       <p>Long or short, market or limit, a size in dollars and a leverage up to the market's maximum. See <a class="ln" href="#ticket">the ticket math</a> for how each estimate is worked out.</p>
+      <h3>Order flow</h3>
+      <p>The last 90 seconds of the market you're on, one bar per second: what was bought above the line, what was sold below it. The yellow line is buys minus sells, added up across the window, so you can see which side has been pushing. Above it: the last minute's totals and trades per minute.</p>
+      <h3>Big trades</h3>
+      <p>The biggest orders on Hyperliquid's 24 busiest markets as they print. Fills from the same order are added together, so one row is one order. The bar for "big" adjusts itself to roughly one row every two seconds. Click a row to open that market, or the address to open that trader's positions.</p>
+      <h3>Market map</h3>
+      <p>Every busy market as a tile: the bigger the tile, the more it traded in 24 hours; green or red by the day's move, stronger for bigger moves. Filter by category, and click a tile to open it.</p>
       <h3>Bottom panel</h3>
       <ul><li><b>Positions</b>: any account's open positions, value and unrealized P&amp;L. It opens on your connected wallet, or this month's top trader.</li>
         <li><b>Funding</b>: the last 7 days of hourly funding, with averages and the yearly rate.</li>
@@ -241,7 +247,7 @@
       <ul><li><a class="ln" href="https://app.hyperliquid.xyz" target="_blank" rel="noopener">Hyperliquid</a></li><li><a class="ln" href="https://elysium.kinetiq.xyz" target="_blank" rel="noopener">Elysium</a></li><li><a class="ln" href="https://x.com/Enter_Elysium" target="_blank" rel="noopener">Elysium on X</a></li><li><a class="ln" href="/app">The mrkts terminal</a> · <a class="ln" href="/explore">Overview</a> · <a class="ln" href="/markets">Markets</a> · <a class="ln" href="/funding">Funding</a> · <a class="ln" href="/traders">Traders</a> · <a class="ln" href="/calc">Calculator</a></li></ul></section>
   </article>
 </main>
-<script src="/assets/m.js?v=9"></script>
+<script src="/assets/m.js?v=10"></script>
 <script>
 (() => {
   const { $, $$, esc, usd } = M, S = $$('#doc section');

@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png?v=3"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png?v=3"><link rel="icon" href="/favicon.ico?v=3" sizes="any"><link rel="apple-touch-icon" href="/fav-180.png?v=3">
 <meta property="og:title" content="mrkts · Terminal"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/assets/m.css?v=8">
-<link rel="stylesheet" href="/assets/app.css?v=7">
+<link rel="stylesheet" href="/assets/app.css?v=8">
 </head>
 <body data-page="app">
 <main class="tm">
@@ -42,7 +42,7 @@
         <div class="tog" id="ind"><button data-k="ma20" class="on"><i class="m20"></i>MA 20</button><button data-k="ma50"><i class="m50"></i>MA 50</button><button data-k="vol" class="on">Volume</button></div>
       </div>
       <div class="ohlc mono" id="ohlc"></div>
-      <div class="cwrap"><canvas id="cv"></canvas><div class="cload" id="cload">Loading chart…</div><span class="chint mono">Scroll to zoom · drag to pan · double-click to reset</span></div>
+      <div class="cwrap"><canvas id="cv"></canvas><canvas id="cvo" aria-hidden="true"></canvas><div class="cload" id="cload">Loading chart…</div><span class="chint mono">Scroll to zoom · drag to pan · double-click to reset</span></div>
     </section>
 
     <!-- order book, trades, depth -->
@@ -80,6 +80,13 @@
     </aside>
   </div>
 
+  <!-- the flow of the market you're on, second by second, and the biggest trades on the busiest books as they print -->
+  <div class="fl">
+    <section class="card flc"><div class="ch2"><b>Order flow</b><span class="mu mono" id="flT">last 90 seconds</span><span class="flx mono" id="flS"></span></div><div class="flw"><canvas id="flv"></canvas><div class="fll mono"><span>−90s</span><span>−60s</span><span>−30s</span><span>now</span></div></div></section>
+    <section class="card whc"><div class="ch2"><b>Big trades</b><span class="mu mono" id="whT">the 24 busiest markets</span><span class="whm mono" id="whM"></span></div><div class="whl" id="whl"><div class="empty">Listening for the next big trade…</div></div></section>
+  </div>
+  <!-- every market at a glance: size is the day's volume, colour is the day's move -->
+  <section class="card mapc"><div class="ch2"><b>Market map</b><span class="mu" id="mapN">size is 24h volume, colour is 24h change</span><div class="seg mcat" id="mapC"><button data-c="All" class="on">All</button><button data-c="Crypto">Crypto</button><button data-c="Stocks">Stocks</button><button data-c="Indices">Indices</button><button data-c="Commodities">Commodities</button></div></div><div class="map" id="map"></div></section>
   <!-- positions, funding, market info, movers -->
   <section class="card bp">
     <div class="tabs bpt" id="bpt"><button data-v="pos" class="on">Positions</button><button data-v="fund">Funding</button><button data-v="info">Market info</button><button data-v="mov">Movers</button><button data-v="ldr">Top traders</button></div>
@@ -104,7 +111,7 @@
     <div class="pkt"><table class="tbl"><thead><tr><th class="st"></th><th><button data-s="sym">Market</button></th><th class="r"><button data-s="px">Price</button></th><th class="r"><button data-s="ch">24h</button></th><th class="r"><button data-s="vol" class="on">Volume</button></th><th class="r hm"><button data-s="oi">Open interest</button></th><th class="r hm"><button data-s="fund">Funding / yr</button></th><th class="r hm"><button data-s="lev">Max lev.</button></th></tr></thead><tbody id="pr"></tbody></table></div>
   </div>
 </div>
-<script src="/assets/m.js?v=9"></script>
-<script src="/assets/app.js?v=8"></script>
+<script src="/assets/m.js?v=10"></script>
+<script src="/assets/app.js?v=9"></script>
 </body>
 </html>
