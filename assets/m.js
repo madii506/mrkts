@@ -80,7 +80,7 @@ const M = (() => {
     const S = new Map(); let so = null, up = false, n = 0, hb = 0, seen = 0;
     const key = q => [q.type, q.coin || '', q.dex || '', q.interval || '', q.nSigFigs || ''].join('|');
     const tx = o => { if (up) try { so.send(JSON.stringify(o)); } catch (e) { } };
-    const hit = (f, d) => S.forEach(s => { if (f(s.q)) { s.at = Date.now(); try { s.cb(d); } catch (e) { } } });
+    const hit = (f, d) => S.forEach(s => { if (f(s.q)) { s.at = Date.now(); s.cbs.forEach(cb => { try { cb(d); } catch (e) { } }); } });
     function open() {
       if (so || !S.size || typeof WebSocket === 'undefined') return;
       try { so = new WebSocket('wss://api.hyperliquid.xyz/ws'); } catch (e) { so = null; return; }
@@ -95,8 +95,9 @@ const M = (() => {
       so.onclose = () => { up = false; so = null; clearInterval(hb); if (S.size) setTimeout(open, Math.min(30000, 1500 * 2 ** n++)); };
       so.onerror = () => { try { so.close(); } catch (x) { } };
     }
-    function sub(q, cb) { const k = key(q), s = { q, cb, at: 0 }, had = S.has(k); S.set(k, s); if (!had) tx({ method: 'subscribe', subscription: q }); open();
-      return { off() { if (S.get(k) === s) { S.delete(k); tx({ method: 'unsubscribe', subscription: q }); } }, fresh: ms => Date.now() - s.at < ms }; }
+    // several parts of a page can listen to the same stream; it is unsubscribed when the last one lets go
+    function sub(q, cb) { const k = key(q); let s = S.get(k); if (!s) { s = { q, cbs: new Set(), at: 0 }; S.set(k, s); tx({ method: 'subscribe', subscription: q }); } s.cbs.add(cb); open();
+      return { off() { if (!s.cbs.delete(cb) || s.cbs.size) return; if (S.get(k) === s) { S.delete(k); tx({ method: 'unsubscribe', subscription: s.q }); } }, fresh: ms => Date.now() - s.at < ms }; }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) open(); });
     return { sub, up: () => up && Date.now() - seen < 60000 };
   })();

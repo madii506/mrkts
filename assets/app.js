@@ -19,7 +19,7 @@
     $('#pq').placeholder = `Search ${ALL.length} markets: BTC, Nvidia, gold, OpenAI…`;
     const want = P.get('m'); select(want && BY.has(want) ? want : 'BTC');
     whose(); leaders();
-    movers();
+    movers(); mapDraw(); whales();
   }
 
   // ---------- favourites ----------
@@ -42,7 +42,7 @@
     document.title = 'mrkts · ' + r.sym;
     history.replaceState(null, '', '?m=' + encodeURIComponent(coin) + (P.get('a') ? '&a=' + P.get('a') : ''));
     const L = $('#tLv'); L.max = r.lev; if (+L.value > r.lev || !L.dataset.touched) L.value = Math.min(10, r.lev);
-    $('#tPx').value = +r.px.toPrecision(6); BOOK = null; K = []; view.n = 0; view.end = 0; HOV.j = -1; TR = []; $('#trades').textContent = ''; $('#asks').textContent = ''; $('#bids').textContent = '';
+    $('#tPx').value = +r.px.toPrecision(6); BOOK = null; K = []; view.n = 0; view.end = 0; HOV.j = -1; TR = []; $('#trades').textContent = ''; $('#asks').textContent = ''; $('#bids').textContent = ''; FB.clear(); BUB = []; FM = 1; FC = 1; $('#flT').textContent = r.sym + ' · last 90 seconds';
     draw(); loadCandles(); day(); bookNow(); tradesNow(true); ticket(); info(); if (BPV === 'fund') fundTab(); subBook(); subTrades(); subCandle(); subCtx(); subBbo();
   }
   // for stocks and indices: is the exchange behind it open? This market is, either way.
@@ -147,8 +147,8 @@
   $('#bt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; BV = b.dataset.v; $$('#bt button').forEach(x => x.classList.toggle('on', x === b)); $$('.bkv').forEach(v => v.hidden = v.dataset.v !== BV); renderBook(); depth(); if (BV === 'trades') { renderTrades(); tradesNow(); } });
   let TR = [];
   const tk2 = x => x.tid != null ? 't' + x.tid : x.time + '|' + x.px + '|' + x.sz;
-  function addTrades(list) { const seen = new Set(TR.map(tk2)), add = (list || []).filter(x => !seen.has(tk2(x))); if (!add.length) return;
-    TR = add.concat(TR).sort((a, b) => b.time - a.time).slice(0, 60); renderTrades(); }
+  function addTrades(list, live) { const seen = new Set(TR.map(tk2)), add = (list || []).filter(x => !seen.has(tk2(x))); if (!add.length) return;
+    flowAdd(add, live); TR = add.concat(TR).sort((a, b) => b.time - a.time).slice(0, 60); renderTrades(); }
   async function tradesNow(reset) { const coin = SEL; try { const t = await M.trades(coin); if (coin !== SEL) return; if (reset) TR = []; addTrades(t); } catch (e) { } }
   function renderTrades() { if (BV !== 'trades') return; const el = $('#trades'), T = TR.slice(0, 40); if (!T.length) return;
     const have = new Map([...el.children].map(d => [d.dataset.k, d])), top = T.findIndex(x => have.has(tk2(x))), anim = top > 0 && el.children.length > 0;
@@ -280,6 +280,97 @@
     if (e.key === '/') { e.preventDefault(); openPk(); } else if (e.key === 'f') $('#fav').click(); else if (e.key === 'b') setSide('long'); else if (e.key === 's') setSide('short');
     else if (/^[1-7]$/.test(e.key)) { const b = $$('#iv button')[+e.key - 1]; if (b) b.click(); } });
 
+  // ---------- order flow: what was bought and what was sold, second by second ----------
+  const FB = new Map(), flv = $('#flv'), fx2 = flv.getContext('2d'); let FO = 0, FM = 1, FC = 1, fsT = 0, BUB = [];
+  function flowAdd(list, live) { const now = Date.now();
+    for (const x of list) { const v = +x.px * +x.sz, sec = Math.floor(x.time / 1000); let b = FB.get(sec); if (!b) FB.set(sec, b = { b: 0, s: 0, n: 0 }); if (x.side === 'B') b.b += v; else b.s += v; b.n++;
+      if (live && Math.abs(x.time - now) < 5000) { FO += ((x.time - now) - FO) * .2; if (v >= 250) BUB.push({ px: +x.px, v, up: x.side === 'B', t: performance.now() }); } }
+    if (BUB.length > 60) BUB.splice(0, BUB.length - 60);
+    const cut = Math.floor((now + FO) / 1000) - 130; FB.forEach((_, k) => { if (k < cut) FB.delete(k); }); }
+  function flowDraw(t) { const d = Math.min(devicePixelRatio || 1, 2), W = flv.clientWidth, H = flv.clientHeight; if (!W || !H) return;
+    if (flv.width !== Math.round(W * d) || flv.height !== Math.round(H * d)) { flv.width = Math.round(W * d); flv.height = Math.round(H * d); }
+    fx2.setTransform(d, 0, 0, d, 0, 0); fx2.clearRect(0, 0, W, H);
+    const now = (Date.now() + FO) / 1000, c0 = Math.floor(now), fr = now - c0, N = 90, bw = (W - 20) / N, mid = Math.round(H / 2) + .5, room = mid - 8;
+    let mx = 1, cv = 0, cmx = 1; const pts = [];
+    for (let i = N; i >= 0; i--) { const b = FB.get(c0 - i); if (b) mx = Math.max(mx, b.b, b.s); }
+    FM += (mx - FM) * (mx > FM ? .25 : .04);
+    fx2.strokeStyle = '#1d2840'; fx2.lineWidth = 1; fx2.beginPath(); fx2.moveTo(10, mid); fx2.lineTo(W - 10, mid); fx2.stroke();
+    for (const q of [30, 60]) { const x = Math.round(W - 10 - (q + fr) * bw) + .5; fx2.strokeStyle = '#141d30'; fx2.beginPath(); fx2.moveTo(x, 6); fx2.lineTo(x, H - 4); fx2.stroke(); }
+    for (let i = N; i >= 0; i--) { const b = FB.get(c0 - i), x = W - 10 - (i + fr + 1) * bw; if (x < 10 - bw) continue;
+      if (b) { const hb = Math.min(room, b.b / FM * room), hs = Math.min(room, b.s / FM * room), w = Math.max(1, bw - 1.5);
+        fx2.fillStyle = 'rgba(69,230,160,.85)'; fx2.fillRect(x, mid - hb, w, hb); fx2.fillStyle = 'rgba(255,107,120,.85)'; fx2.fillRect(x, mid + 1, w, hs); cv += b.b - b.s; }
+      pts.push([x + bw / 2, cv]); cmx = Math.max(cmx, Math.abs(cv)); }
+    // the running difference between what was bought and what was sold, across the window
+    FC += (cmx - FC) * (cmx > FC ? .25 : .04); fx2.strokeStyle = 'rgba(242,201,76,.9)'; fx2.lineWidth = 1.5; fx2.lineJoin = 'round'; fx2.beginPath();
+    pts.forEach(([x, v], j) => { const y = mid - v / FC * (room - 6); j ? fx2.lineTo(x, y) : fx2.moveTo(x, y); }); fx2.stroke();
+    const lp = pts[pts.length - 1]; if (lp) { fx2.fillStyle = '#f2c94c'; fx2.beginPath(); fx2.arc(lp[0], mid - lp[1] / FC * (room - 6), 2.6, 0, 6.283); fx2.fill(); }
+    if (t - fsT > 500) { fsT = t; let b = 0, s = 0, n = 0; for (let i = 0; i < 60; i++) { const q = FB.get(c0 - i); if (q) { b += q.b; s += q.s; n += q.n; } }
+      $('#flS').innerHTML = `<span>Bought <b class="up">${usd(b)}</b></span><span>Sold <b class="dn">${usd(s)}</b></span><span>Net <b class="${cls(b - s)}">${usd(b - s, true)}</b></span><span><b>${n}</b> trades/min</span><span style="color:#f2c94c">— buy minus sell</span>`; } }
+  // trades on the chart: every print lands as a bubble at its price and drifts back into the candles
+  const cvo = $('#cvo'), og = cvo.getContext('2d'); let ovOn = false;
+  function bubbles(t) { const W = cvo.clientWidth, H = cvo.clientHeight; if (!W || !H) return; const d = Math.min(devicePixelRatio || 1, 2);
+    if (cvo.width !== Math.round(W * d) || cvo.height !== Math.round(H * d)) { cvo.width = Math.round(W * d); cvo.height = Math.round(H * d); ovOn = true; }
+    BUB = BUB.filter(b => t - b.t < 7000);
+    if (!BUB.length || !geo || view.end > .5 || AN) { if (ovOn) { og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, cvo.width, cvo.height); ovOn = false; } return; }
+    og.setTransform(d, 0, 0, d, 0, 0); og.clearRect(0, 0, W, H); ovOn = true; const { T, PH, RW, hi, lo } = geo, xr = W - RW - 12;
+    og.save(); og.beginPath(); og.rect(0, T, W - RW, PH); og.clip();
+    for (const b of BUB) { const age = (t - b.t) / 7000, y = T + (hi - b.px) / (hi - lo) * PH, r = Math.min(W / 48, 15, 2 + Math.sqrt(b.v) / 22), x = xr - age * 140 - r, a = Math.pow(1 - age, 1.3), g0 = age < .05 ? age / .05 : 1;
+      const c = b.up ? '69,230,160' : '255,107,120'; og.fillStyle = `rgba(${c},${(.2 * a).toFixed(3)})`; og.strokeStyle = `rgba(${c},${(.9 * a).toFixed(3)})`; og.lineWidth = 1.2;
+      og.beginPath(); og.arc(x, y, r * (.4 + .6 * g0), 0, 6.283); og.fill(); og.stroke(); }
+    og.restore(); }
+  // ---------- big trades on the busiest books, grouped by order, as they print ----------
+  const WG = new Map(), WSN = new Set(), WN = []; let WMIN = 5e4, WLIVE = 0;
+  function whales() { const top = ALL.slice(0, 24); $('#whT').textContent = `the ${top.length} busiest markets`; $('#whM').textContent = 'over ' + usd(WMIN);
+    top.forEach(r => M.ws.sub({ type: 'trades', coin: r.coin }, d => whaleIn(r, d)));
+    setInterval(whaleFlush, 300); setInterval(whaleTune, 10000);
+    setTimeout(() => { if (!WLIVE && !M.ws.up()) $('#whl').innerHTML = '<div class="empty">Big trades stream over Hyperliquid\'s websocket, which this browser can\'t reach right now.</div>'; }, 15000); }
+  function whaleIn(r, list) { const now = Date.now();
+    for (const x of list) { const id = x.coin + '#' + (x.tid != null ? x.tid : x.time + x.px + x.sz); if (WSN.has(id)) continue; WSN.add(id); if (now - x.time > 120000) continue;
+      const tk = (x.users || [])[x.side === 'B' ? 0 : 1] || '', k = r.coin + '|' + x.side + '|' + tk; let g = WG.get(k);
+      if (!g) WG.set(k, g = { r, side: x.side, tk, n: 0, sz: 0, t: x.time, last: now }); g.n += +x.px * +x.sz; g.sz += +x.sz; g.last = now; }
+    if (WSN.size > 40000) WSN.clear(); }
+  function whaleFlush() { const now = Date.now(), out = [];
+    WG.forEach((g, k) => { if (now - g.last < 320) return; WG.delete(k); WN.push([now, g.n]); if (g.n >= WMIN) out.push(g); });
+    out.sort((a, b) => b.n - a.n).slice(0, 6).sort((a, b) => a.t - b.t).forEach(whaleRow); }
+  function whaleRow(g) { const el = $('#whl'); if (!WLIVE) el.textContent = ''; WLIVE++;
+    const d = document.createElement('div'); d.className = 'wr nw ' + g.side + (g.n >= WMIN * 8 ? ' huge' : ''); d.dataset.c = g.r.coin;
+    d.innerHTML = `<i style="width:${Math.min(100, 14 + Math.log10(g.n / WMIN + 1) * 70).toFixed(0)}%"></i>${M.logo(g.r.coin, g.r.sym, 'sm')}<b>${esc(g.r.sym)}</b><span class="sd">${g.side === 'B' ? 'Buy' : 'Sell'}</span><span class="wn">${usd(g.n)}</span><span class="r wp">${px(g.n / g.sz)}</span>`
+      + (g.tk ? `<a class="wa" data-a="${esc(g.tk)}" href="?m=${encodeURIComponent(g.r.coin)}&a=${esc(g.tk)}" title="Open this trader's positions">${short(g.tk)}</a>` : '<span></span>') + `<span class="r mu">${new Date(g.t).toISOString().slice(11, 19)}</span>`;
+    el.prepend(d); while (el.children.length > 28) el.lastChild.remove(); }
+  // aim for about one big trade every two seconds: the bar is whatever the 25th biggest order of the last minute was
+  function whaleTune() { const now = Date.now(); while (WN.length && WN[0][0] < now - 60000) WN.shift(); if (WN.length < 12) return;
+    const v = WN.map(x => x[1]).sort((a, b) => b - a), k = v[Math.min(v.length - 1, 24)], p = 10 ** Math.floor(Math.log10(Math.max(1, k))), m = k / p;
+    WMIN = Math.max(1e4, Math.min(5e6, (m >= 5 ? 5 : m >= 2 ? 2 : 1) * p)); $('#whM').textContent = 'over ' + usd(WMIN); }
+  $('#whl').addEventListener('click', e => { const a = e.target.closest('.wa');
+    if (a) { e.preventDefault(); $('#addr').value = a.dataset.a; $('#bpt [data-v="pos"]').click(); lookup(a.dataset.a, 'A trader from the big trades feed, live from Hyperliquid.'); $('.bp').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const r = e.target.closest('.wr'); if (r && BY.has(r.dataset.c)) { select(r.dataset.c); scrollTo({ top: 0, behavior: 'smooth' }); } });
+  // ---------- the market map ----------
+  let MC = 'All'; const MT = new Map();
+  function squarify(items, x, y, w, h) { const out = []; let rest = items;
+    while (rest.length && w > 0 && h > 0) { const short2 = Math.min(w, h), total = rest.reduce((a, b) => a + b.v, 0), sc = w * h / total; let row = [], best = Infinity, sum = 0, i = 0;
+      while (i < rest.length) { const a = rest[i].v * sc, s2 = sum + a, mxv = Math.max(a, ...row.map(q => q.v * sc)), mnv = Math.min(a, ...row.map(q => q.v * sc)), ratio = Math.max(short2 * short2 * mxv / (s2 * s2), s2 * s2 / (short2 * short2 * mnv));
+        if (ratio > best) break; best = ratio; row.push(rest[i]); sum = s2; i++; }
+      const side = sum / short2; let off = 0;
+      for (const it of row) { const len = it.v * sc / side; out.push(w >= h ? { it, x, y: y + off, w: side, h: len } : { it, x: x + off, y, w: len, h: side }); off += len; }
+      if (w >= h) { x += side; w -= side; } else { y += side; h -= side; } rest = rest.slice(row.length); }
+    return out; }
+  function tint(t, r) { const k = Math.min(1, Math.abs(r.ch) / .06), a = (.14 + .64 * Math.sqrt(k)).toFixed(3); t.style.backgroundColor = r.ch >= 0 ? `rgba(28,170,112,${a})` : `rgba(218,70,88,${a})`; }
+  function mapDraw() { const box = $('#map'), W = box.clientWidth, H = box.clientHeight; if (!W || !H || !ALL.length) return;
+    const L = ALL.filter(r => (MC === 'All' || r.cat === MC) && r.vol > 0).slice(0, (MC === 'All' ? 64 : 40) * (W < 600 ? .55 : 1) | 0), keep = new Set();
+    squarify(L.map(r => ({ r, v: Math.pow(r.vol, .55) })), 0, 0, W, H).forEach(({ it, x, y, w, h }, i) => { const r = it.r; keep.add(r.coin); let t = MT.get(r.coin);
+      if (!t) { t = document.createElement('div'); t.className = 'mt'; t.dataset.c = r.coin; t.style.animationDelay = Math.min(i, 40) * 14 + 'ms'; box.append(t); MT.set(r.coin, t); }
+      const fs = Math.max(10, Math.min(22, w / (r.sym.length * .62 + 1.6), h / 3.4)), base = fs * 1.83 + 6, lg = w > 96 && base + fs * 1.9 + 3 <= h - 12, pe = w > 104 && base + 14 + (lg ? fs * 1.9 + 3 : 0) <= h - 10;
+      Object.assign(t.style, { left: x + 1 + 'px', top: y + 1 + 'px', width: Math.max(0, w - 2) + 'px', height: Math.max(0, h - 2) + 'px' }); t.style.setProperty('--fs', fs.toFixed(1) + 'px');
+      t.classList.toggle('sm', w < 72 || h < 48); t.classList.toggle('xs', w < 46 || h < 30); t.classList.toggle('nt', w < 30 || h < 20); t.title = `${r.name} · ${usd(r.vol)} traded in 24h · ${pct(r.ch)}`;
+      t.innerHTML = `${lg ? M.logo(r.coin, r.sym) : ''}<b>${esc(r.sym)}</b><span>${pct(r.ch)}</span>${pe ? `<em>${px(r.px)}</em>` : ''}`; tint(t, r); });
+    MT.forEach((t, c) => { if (!keep.has(c)) { t.remove(); MT.delete(c); } }); $('#mapN').textContent = `${L.length} markets · size is 24h volume, colour is 24h change`; }
+  function mapTick(r) { const t = MT.get(r.coin); if (!t) return; const sp = t.querySelector(':scope > span:not(.ic)'), em = t.querySelector('em'); if (sp) sp.textContent = pct(r.ch); if (em) em.textContent = px(r.px); tint(t, r);
+    if (!M.RM) t.animate([{ filter: 'brightness(1.55)' }, { filter: 'brightness(1)' }], { duration: 700, easing: 'ease-out' }); }
+  $('#map').addEventListener('click', e => { const t = e.target.closest('.mt'); if (t && BY.has(t.dataset.c)) { select(t.dataset.c); scrollTo({ top: 0, behavior: 'smooth' }); } });
+  $('#mapC').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; MC = b.dataset.c; $$('#mapC button').forEach(x => x.classList.toggle('on', x === b)); MT.forEach(t => t.remove()); MT.clear(); mapDraw(); });
+  // one clock for everything that moves continuously
+  let LT = 0; (function loop(t) { requestAnimationFrame(loop); if (document.hidden || t - LT < 33) return; LT = t; flowDraw(t); if (!M.RM) bubbles(t); })(performance.now());
+
   // ---------- live ----------
   // The market you're on streams over Hyperliquid's websocket: its book, its trades, its candles and its stats, as they
   // happen, and every market's price streams too. Each stream falls back to polling while the socket is down or quiet.
@@ -287,7 +378,7 @@
   const off = h => { if (h) h.off(); };
   let bt = 0; function beat() { const n = performance.now(), i = $('.bkh .live i'); if (!i || M.RM || n - bt < 260) return; bt = n; i.animate([{ transform: 'scale(1.8)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); }
   function subBook() { off(SB); const coin = SEL; if (!coin) return; SB = M.ws.sub(GRP ? { type: 'l2Book', coin, nSigFigs: GRP, fast: true } : { type: 'l2Book', coin, fast: true }, d => { if (coin !== SEL || !d.levels) return; BOOK = d; beat(); renderBook(); depth(); ticket(); }); }
-  function subTrades() { off(ST); const coin = SEL; if (!coin) return; ST = M.ws.sub({ type: 'trades', coin }, d => { if (coin === SEL) addTrades(d); }); }
+  function subTrades() { off(ST); const coin = SEL; if (!coin) return; ST = M.ws.sub({ type: 'trades', coin }, d => { if (coin === SEL) addTrades(d, true); }); }
   function subCandle() { off(SK); const coin = SEL, iv = IV; if (!coin) return; SK = M.ws.sub({ type: 'candle', coin, interval: iv }, d => { if (coin !== SEL || iv !== IV || !K.length) return;
     const c = { t: d.t, o: +d.o, h: +d.h, l: +d.l, c: +d.c, v: +d.v }, L = K[K.length - 1]; if (c.t === L.t) K[K.length - 1] = c; else if (c.t > L.t) { K.push(c); if (view.end > 0) view.end++; } else return;
     MA20 = sma(20); MA50 = sma(50); if (!AN) draw(); }); }
@@ -300,7 +391,7 @@
   function onMids(mids) { const r0 = R; if (r0 && mids[r0.coin] != null) price(r0, +mids[r0.coin]); Object.assign(MQ, mids); if (!mqT) mqT = setTimeout(flushMids, 1000); }
   function flushMids() { mqT = 0; const q = MQ; MQ = {}; for (const r of ALL) { if (r === R || q[r.coin] == null) continue; price(r, +q[r.coin]); } }
   function price(r, v) { if (!(v > 0) || v === r.px) return; const dir = v - r.px; r.px = v; r.ch = r.prev ? (v - r.prev) / r.prev : r.ch;
-    $$(`[data-p="${CSS.escape(r.coin)}"]`).forEach(el => { roll(el, px(v)); if (el.closest('.strip')) flash(el, dir); }); $$(`[data-ch="${CSS.escape(r.coin)}"]`).forEach(el => { el.textContent = pct(r.ch); el.className = cls(r.ch); });
+    $$(`[data-p="${CSS.escape(r.coin)}"]`).forEach(el => { roll(el, px(v)); if (el.closest('.strip')) flash(el, dir); }); mapTick(r); $$(`[data-ch="${CSS.escape(r.coin)}"]`).forEach(el => { el.textContent = pct(r.ch); el.className = cls(r.ch); });
     if (r.coin === SEL) { roll($('#hPx'), px(v)); flash($('#hPx'), dir); const c = $('#hCh'); c.textContent = pct(r.ch); c.className = 'mono ' + cls(r.ch); const k = K[K.length - 1]; if (k && quiet(SK, 5000)) { k.c = v; k.h = Math.max(k.h, v); k.l = Math.min(k.l, v); if (!AN) draw(); } } }
   async function poll() { let mid; try { mid = await M.mids(); } catch (e) { return; } onMids(mid); }
   async function ctx() { if (!R) return; const dex = R.dex; try { const [meta, c] = await M.info(dex ? { type: 'metaAndAssetCtxs', dex } : { type: 'metaAndAssetCtxs' });
@@ -314,6 +405,6 @@
   setInterval(() => { if (live() && SEL && quiet(SK, 30000)) tailCandles(); }, 15000);
   setInterval(() => { if (live() && SEL) ctx(); }, 60000);
   setInterval(() => { if (live() && SEL) day(); }, 300000);
-  let rz = 0; addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { draw(); renderBook(); depth(); fdraw(); }); });
+  let rz = 0; addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { draw(); renderBook(); depth(); fdraw(); mapDraw(); }); });
   init();
 })();
