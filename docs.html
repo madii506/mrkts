@@ -153,20 +153,23 @@
 
     <section id="traders"><h2><em>09</em>Traders and the leaderboard</h2>
       <p>Every account on Hyperliquid is public. mrkts reads Hyperliquid's own leaderboard every 5 minutes, keeps accounts worth $10K or more, and ranks them by profit over 24 hours, 7 days, 30 days or all time on the <a class="ln" href="/traders">traders page</a>. Open any of them to see their live positions.</p>
+      <p>Every trader shown is a real Hyperliquid account: the address, name and profit come straight from Hyperliquid's leaderboard, and nothing is added or edited. Each one has a <b>Verify</b> link that opens the same address on Hyperliquid's own explorer, so you can check it yourself.</p>
+      <p>Two numbers can differ, and that's expected: <b>Account value</b> on the leaderboard is Hyperliquid's figure for the whole account, while <b>Perp account</b> next to someone's positions is the live margin across perp venues, read from the account directly.</p>
       <p>Right now the leaderboard lists <b id="kL">—</b> accounts.</p></section>
 
     <section id="data"><h2><em>10</em>Data and refresh rates</h2>
-      <p>Everything is read from Hyperliquid's public API in your browser, except the leaderboard, which is too large for a browser and is trimmed by a small function on mrkts' own server.</p>
+      <p>Everything is read from Hyperliquid's public API in your browser, except the leaderboard, which is too large for a browser and is trimmed by a small function on mrkts' own server. Live data streams over Hyperliquid's websocket, so the book, trades, candles and prices move the moment they change. If the socket drops, each stream falls back to polling the REST API until it's back.</p>
       <div class="dtw"><table class="dt"><thead><tr><th>What</th><th>Source</th><th class="r">Refresh</th></tr></thead><tbody>
-        <tr><td>Market list, mark, oracle, funding, open interest, volume</td><td class="m">info · metaAndAssetCtxs, per venue</td><td class="r m">30 s</td></tr>
-        <tr><td>Live prices</td><td class="m">info · allMids, per venue</td><td class="r m">3 s</td></tr>
-        <tr><td>Order book</td><td class="m">info · l2Book (nSigFigs to group)</td><td class="r m">2 s</td></tr>
-        <tr><td>Trades</td><td class="m">info · recentTrades</td><td class="r m">2.5 s</td></tr>
-        <tr><td>Candles</td><td class="m">info · candleSnapshot</td><td class="r m">15 s</td></tr>
+        <tr><td>Market list, mark, oracle, funding, open interest, volume</td><td class="m">info · metaAndAssetCtxs per venue; ws · activeAssetCtx for the market you're on</td><td class="r m">live · 60 s</td></tr>
+        <tr><td>Live prices</td><td class="m">ws · allMids per venue (info · allMids as fallback)</td><td class="r m">live</td></tr>
+        <tr><td>Order book</td><td class="m">ws · l2Book, nSigFigs to group (info · l2Book as fallback)</td><td class="r m">live</td></tr>
+        <tr><td>Trades</td><td class="m">ws · trades (info · recentTrades as fallback)</td><td class="r m">live</td></tr>
+        <tr><td>Candles</td><td class="m">info · candleSnapshot, then ws · candle</td><td class="r m">live</td></tr>
         <tr><td>Funding history</td><td class="m">info · fundingHistory</td><td class="r m">on open</td></tr>
         <tr><td>Positions</td><td class="m">info · clearinghouseState, per venue</td><td class="r m">on lookup</td></tr>
         <tr><td>Leaderboard</td><td class="m">stats-data.hyperliquid.xyz, via /api/top</td><td class="r m">5 min</td></tr>
-        <tr><td>Market logos</td><td class="m">app.hyperliquid.xyz/coins</td><td class="r m">cached</td></tr></tbody></table></div>
+        <tr><td>Market logos</td><td class="m">app.hyperliquid.xyz/coins</td><td class="r m">cached</td></tr>
+        <tr><td>The start screen's globe</td><td class="m">ws · trades for the busiest books; day and night from the clock</td><td class="r m">live</td></tr></tbody></table></div>
       <p>If Hyperliquid is slow or unreachable, mrkts says so and retries. It never fills a gap with a made-up number.</p></section>
 
     <section id="keys"><h2><em>11</em>Keyboard shortcuts</h2>
@@ -224,8 +227,7 @@
         <li>Markets on stocks, indices and commodities keep trading when their exchange is closed. With less outside price discovery, they can move sharply and gap at the open.</li>
         <li>HIP-3 markets are deployed by other teams with their own settings and fees. Thin markets can have wide spreads and large price impact.</li>
         <li>Past profit on the leaderboard says nothing about the next trade.</li>
-        <li>mrkts shows data from Hyperliquid. If Hyperliquid's API is slow or down, mrkts shows that instead of guessing.</li>
-        <li>mrkts is independent and not affiliated with Hyperliquid, Kinetiq, XYZ or any HIP-3 venue. Nothing here is financial advice.</li></ul></section>
+        <li>mrkts shows data from Hyperliquid. If Hyperliquid's API is slow or down, mrkts shows that instead of guessing.</li></ul></section>
 
     <section id="faq"><h2><em>17</em>Questions</h2>
       <div class="faq2">
@@ -233,14 +235,13 @@
         <details><summary>Does Connect let mrkts move my funds?</summary><p>No. mrkts only reads your address to show your positions. It never asks your wallet to sign or send anything.</p></details>
         <details><summary>Why do stock markets trade on weekends?</summary><p>They are perps on Hyperliquid, not the stocks themselves, so they trade 24/7. Their prices follow the underlying stock when its exchange is open.</p></details>
         <details><summary>Why is a market missing?</summary><p>mrkts shows every market Hyperliquid reports with a live price. A market that's delisted, halted or has no price yet is left out until it trades.</p></details>
-        <details><summary>Is $MRKTS live?</summary><p>The contract address is announced at launch, on X and in these docs. Anything else claiming to be $MRKTS before that isn't us.</p></details>
       </div></section>
 
     <section id="links"><h2><em>18</em>Links</h2>
       <ul><li><a class="ln" href="https://app.hyperliquid.xyz" target="_blank" rel="noopener">Hyperliquid</a></li><li><a class="ln" href="https://elysium.kinetiq.xyz" target="_blank" rel="noopener">Elysium</a></li><li><a class="ln" href="https://x.com/Enter_Elysium" target="_blank" rel="noopener">Elysium on X</a></li><li><a class="ln" href="/app">The mrkts terminal</a> · <a class="ln" href="/explore">Overview</a> · <a class="ln" href="/markets">Markets</a> · <a class="ln" href="/funding">Funding</a> · <a class="ln" href="/traders">Traders</a> · <a class="ln" href="/calc">Calculator</a></li></ul></section>
   </article>
 </main>
-<script src="/assets/m.js?v=8"></script>
+<script src="/assets/m.js?v=9"></script>
 <script>
 (() => {
   const { $, $$, esc, usd } = M, S = $$('#doc section');

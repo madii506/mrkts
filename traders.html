@@ -27,6 +27,7 @@
 .tw { margin-top: 18px; overflow-x: auto; }
 .tbl td .who b { font-weight: 600; } .tbl td .who small { display: block; color: var(--di); font: 12px var(--mono); }
 .tbl tbody tr { cursor: pointer; animation: pin .5s ease backwards; }
+.vfy { color: var(--mu); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; } .vfy:hover { color: var(--tx); }
 .vb { height: 6px; border-radius: 3px; background: var(--line2); width: 90px; display: inline-block; vertical-align: middle; margin-left: 10px; overflow: hidden; } .vb i { display: block; height: 100%; background: var(--up); }
 .dw { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); background: var(--bg2); border-left: 1px solid var(--line2); z-index: 60; transform: translateX(102%); transition: transform .45s cubic-bezier(.2,.7,.2,1); display: flex; flex-direction: column; }
 .dw.open { transform: none; }
@@ -49,12 +50,12 @@
   </div>
   <div class="meta" id="meta"><span>Reading Hyperliquid's leaderboard…</span></div>
   <div class="pod" id="pod"></div>
-  <div class="tw card"><table class="tbl"><thead><tr><th>#</th><th>Trader</th><th class="r">Profit</th><th class="r">Return</th><th class="r hide-m">Account</th><th class="r hide-m">All time</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div>
-  <p class="fine" style="text-align:center">From Hyperliquid's public leaderboard, refreshed every few minutes. Accounts with at least $10K. Past profit says nothing about the next trade.</p>
+  <div class="tw card"><table class="tbl"><thead><tr><th>#</th><th>Trader</th><th class="r">Profit</th><th class="r">Return</th><th class="r hide-m">Account value</th><th class="r hide-m">All time</th><th class="r hide-m"></th></tr></thead><tbody id="rows"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody></table></div>
+  <p class="fine" style="text-align:center">Every trader here is a real Hyperliquid account from Hyperliquid's public leaderboard, refreshed every few minutes (accounts with at least $10K). Verify opens the same address on Hyperliquid's own explorer. Past profit says nothing about the next trade.</p>
 </main>
 <div class="scrim" id="scrim"></div>
 <aside class="dw" id="dw" aria-live="polite"><div class="dwh"><div><b id="dwN">Trader</b><small id="dwA"></small></div><button class="dwx" id="dwx" aria-label="Close">×</button></div><div class="dwb" id="dwb"></div></aside>
-<script src="/assets/m.js?v=8"></script>
+<script src="/assets/m.js?v=9"></script>
 <script>
 (() => {
   const { $, $$, esc, usd, pct, short, cls, countTo, px } = M;
@@ -72,12 +73,12 @@
     $$('#pod .pn').forEach(el => countTo(el, +el.dataset.to, v => usd(v, true), 1300));
     const mx = Math.max(1, ...L.map(t => Math.abs(t.pnl)));
     $('#rows').innerHTML = L.length ? L.slice(0, 100).map((t, i) => `<tr data-a="${t.a}" style="animation-delay:${Math.min(i, 20) * 25}ms"><td class="mono mu">${i + 1}</td><td><span class="who"><b>${esc(t.n || short(t.a))}</b><small>${short(t.a)}</small></span></td>
-      <td class="r mono ${cls(t.pnl)}">${usd(t.pnl, true)}<span class="vb hide-m"><i style="width:${(Math.abs(t.pnl) / mx * 100).toFixed(1)}%;background:${t.pnl >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span></td><td class="r mono ${cls(t.roi)}">${pct(t.roi)}</td><td class="r mono hide-m">${usd(t.av)}</td><td class="r mono hide-m ${cls(t.all)}">${usd(t.all, true)}</td></tr>`).join('')
-      : '<tr><td colspan="6" class="empty">No trader matches that.</td></tr>';
+      <td class="r mono ${cls(t.pnl)}">${usd(t.pnl, true)}<span class="vb hide-m"><i style="width:${(Math.abs(t.pnl) / mx * 100).toFixed(1)}%;background:${t.pnl >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span></td><td class="r mono ${cls(t.roi)}">${pct(t.roi)}</td><td class="r mono hide-m">${usd(t.av)}</td><td class="r mono hide-m ${cls(t.all)}">${usd(t.all, true)}</td><td class="r hide-m"><a class="vfy" href="https://app.hyperliquid.xyz/explorer/address/${t.a}" target="_blank" rel="noopener" title="Open this account on Hyperliquid's own explorer">Verify ↗</a></td></tr>`).join('')
+      : '<tr><td colspan="7" class="empty">No trader matches that.</td></tr>';
   }
   $('#win').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#win button').forEach(x => x.classList.toggle('on', x === b)); WIN = b.dataset.w; draw(); });
   $('#find').addEventListener('input', e => { F = e.target.value; if (/^0x[0-9a-f]{40}$/i.test(F.trim())) open(F.trim()); draw(); });
-  document.addEventListener('click', e => { const r = e.target.closest('[data-a]'); if (r) open(r.dataset.a); });
+  document.addEventListener('click', e => { if (e.target.closest('a.vfy')) return; const r = e.target.closest('[data-a]'); if (r) open(r.dataset.a); });
   // the drawer: live positions for one account
   async function open(a) {
     a = a.toLowerCase(); const t = D && Object.values(D.top).flat().find(x => x.a.toLowerCase() === a);
@@ -85,9 +86,9 @@
     $('#dwb').innerHTML = '<div class="empty">Reading positions from Hyperliquid…</div>';
     history.replaceState(null, '', '?a=' + a);
     try { const { value, pos } = await M.account(a); const up = pos.reduce((s, p) => s + +p.unrealizedPnl, 0);
-      $('#dwb').innerHTML = `<div class="kv"><div><small>Account value</small><b>${usd(value)}</b></div><div><small>Unrealized</small><b class="${cls(up)}">${usd(up, true)}</b></div>${t ? `<div><small>Profit 30d</small><b class="${cls(t.month)}">${usd(t.month, true)}</b></div><div><small>Profit all time</small><b class="${cls(t.all)}">${usd(t.all, true)}</b></div>` : ''}</div>
+      $('#dwb').innerHTML = `<div class="kv"><div><small>Perp account, live</small><b>${usd(value)}</b></div><div><small>Unrealized</small><b class="${cls(up)}">${usd(up, true)}</b></div>${t ? `<div><small>Profit 30d</small><b class="${cls(t.month)}">${usd(t.month, true)}</b></div><div><small>Profit all time</small><b class="${cls(t.all)}">${usd(t.all, true)}</b></div>` : ''}</div>
         <div class="pos">${pos.length ? pos.map((p, i) => { const s = +p.szi; return `<div class="pr" style="animation-delay:${i * 50}ms"><div><b>${esc(p.coin.replace('xyz:', ''))} <span class="${s > 0 ? 'up' : 'dn'}">${s > 0 ? 'Long' : 'Short'}</span></b><small>${Math.abs(s).toLocaleString('en-US', { maximumFractionDigits: 4 })} @ ${px(+p.entryPx)} · ${p.leverage ? p.leverage.value + '×' : ''}</small></div><div class="r"><b class="${cls(+p.unrealizedPnl)}">${usd(+p.unrealizedPnl, true)}</b><small>${usd(+p.positionValue)}</small></div></div>`; }).join('') : '<div class="empty">No open positions right now.</div>'}</div>
-        <div style="display:flex;gap:10px;margin-top:20px"><a class="btn" href="/app?a=${a}">Open in terminal <span class="ar">→</span></a><a class="btn ghost" href="https://app.hyperliquid.xyz/explorer/address/${a}" target="_blank" rel="noopener">Explorer ↗</a></div>`;
+        <div style="display:flex;gap:10px;margin-top:20px"><a class="btn" href="/app?a=${a}">Open in terminal <span class="ar">→</span></a><a class="btn ghost" href="https://app.hyperliquid.xyz/explorer/address/${a}" target="_blank" rel="noopener">Verify on Hyperliquid ↗</a></div>`;
     } catch (e) { $('#dwb').innerHTML = '<div class="empty">Couldn\'t read that account just now.</div>'; }
   }
   const close = () => { $('#dw').classList.remove('open'); $('#scrim').classList.remove('on'); history.replaceState(null, '', location.pathname); };
