@@ -203,11 +203,11 @@
     const row = r => `<div class="mvr2" data-c="${esc(r.coin)}"><span class="mvn">${M.logo(r.coin, r.sym, 'md')}<span><b>${esc(r.sym)}</b><small>${esc(r.name === r.sym ? r.cat : r.name)}</small></span></span><span class="mu">${usd(r.vol)}</span><span class="r ${cls(r.ch)}">${pct(r.ch)}</span></div>`;
     $('#mvU').innerHTML = U.map(row).join('') || '<div class="empty">Nothing with $1M+ volume is up today.</div>'; $('#mvD').innerHTML = D.map(row).join('') || '<div class="empty">Nothing with $1M+ volume is down today.</div>'; }
   $('.mvw').addEventListener('click', e => { const r = e.target.closest('[data-c]'); if (r) { select(r.dataset.c); scrollTo({ top: 0, behavior: 'smooth' }); } });
-  async function lookup(a, note) {
+  async function lookup(a, note, pre) {
     a = (a || '').trim().toLowerCase();
     if (!/^0x[0-9a-f]{40}$/.test(a)) { $('#lout').innerHTML = '<div class="empty">That isn\'t a Hyperliquid address. It starts with 0x and has 40 characters after it.</div>'; return; }
     store.set('mrkts:addr', a); $('#lout').innerHTML = '<div class="empty">Reading positions from Hyperliquid…</div>';
-    try { const { value, pos } = await M.account(a); const mk = c => (BY.get(c) || {}).px, up = pos.reduce((s, p) => s + +p.unrealizedPnl, 0);
+    try { const { value, pos } = pre || await M.account(a); const mk = c => (BY.get(c) || {}).px, up = pos.reduce((s, p) => s + +p.unrealizedPnl, 0);
       $('#lout').innerHTML = (note ? `<p class="pnote">${note}</p>` : '') + `<div class="acct"><span>Account <b>${short(a)}</b></span><span>Value <b>${usd(value)}</b></span><span>Open positions <b>${pos.length}</b></span><span>Unrealized <b class="${cls(up)}">${usd(up, true)}</b></span></div>` +
         (pos.length ? `<table class="tbl"><thead><tr><th>Market</th><th>Side</th><th class="r">Size</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">Value</th><th class="r">Unrealized</th><th class="r">Leverage</th><th class="r">Liq.</th></tr></thead><tbody>${pos.map(p => { const s = +p.szi;
           return `<tr><td><a class="pmk" href="?m=${encodeURIComponent(p.coin)}" data-go="${esc(p.coin)}">${M.logo(p.coin, p.coin, 'sm')}${esc(p.coin.includes(':') ? p.coin.split(':')[1] + ' · ' + p.coin.split(':')[0] : p.coin)}</a></td><td class="${s > 0 ? 'up' : 'dn'}">${s > 0 ? 'Long' : 'Short'}</td><td class="r mono">${Math.abs(s).toLocaleString('en-US', { maximumFractionDigits: 4 })}</td><td class="r mono">${px(+p.entryPx)}</td><td class="r mono">${px(mk(p.coin))}</td><td class="r mono">${usd(+p.positionValue)}</td><td class="r mono ${cls(+p.unrealizedPnl)}">${usd(+p.unrealizedPnl, true)}</td><td class="r mono">${p.leverage ? p.leverage.value + '× ' + p.leverage.type : '—'}</td><td class="r mono">${p.liquidationPx ? px(+p.liquidationPx) : '—'}</td></tr>`; }).join('')}</tbody></table>`
@@ -220,9 +220,12 @@
   function whose() { const q = P.get('a'), c = M.conn.get(); $('#bpt [data-v="pos"]').textContent = c && !q ? 'Your positions' : 'Positions';
     if (q) { $('#addr').value = q; lookup(q); } else if (c) { $('#addr').value = c; lookup(c, 'Your connected wallet.'); } else topOne(true); }
   addEventListener('mrkts:conn', whose);
-  async function topOne(auto) { $('#lout').innerHTML = '<div class="empty">Finding this month\'s top trader…</div>';
-    try { const d = await M.top(), t = d.top && d.top.month && d.top.month[0]; if (!t) throw 0; $('#addr').value = t.a; lookup(t.a, auto ? `This month's #1 trader on Hyperliquid, +${usd(t.pnl).replace('$', '$')} in 30 days. <button class="lnk" type="button" data-conn>Connect</button> to see yours.` : ''); }
-    catch (e) { $('#lout').innerHTML = '<div class="empty">The leaderboard isn\'t reachable right now. Paste any address above.</div>'; } }
+  async function topOne(auto) { $('#lout').innerHTML = '<div class="empty">Finding this month\'s top traders…</div>';
+    try { const d = await M.top(), T = (d.top && d.top.month || []).slice(0, 8); if (!T.length) throw 0;
+      // the highest-ranked trader this month who has positions open right now, so the panel always shows a live book
+      for (let i = 0; i < T.length; i++) { const t = T[i]; let acct; try { acct = await M.account(t.a); } catch (e) { continue; } if (!acct.pos.length && i < T.length - 1) continue;
+        $('#addr').value = t.a; return lookup(t.a, auto ? `${i === 0 ? 'This month\'s #1 trader' : 'This month\'s #' + (i + 1) + ' trader'} on Hyperliquid, ${usd(t.pnl, true)} in 30 days${i ? ' (the first in the top ' + (i + 1) + ' with positions open right now)' : ''}. <button class="lnk" type="button" data-conn>Connect</button> to see yours.` : '', acct); }
+    } catch (e) { $('#lout').innerHTML = '<div class="empty">The leaderboard isn\'t reachable right now. Paste any address above.</div>'; } }
   // the leaderboard tab: this month's top traders; click one to open their positions
   async function leaders() { try { const d = await M.top(), T = (d.top && d.top.month || []).slice(0, 12); if (!T.length) throw 0;
       $('#ldr').innerHTML = `<table class="tbl"><thead><tr><th>#</th><th>Trader</th><th class="r">Profit, 30 days</th><th class="r">Return</th><th class="r hm">Account</th><th class="r hm">Profit, all time</th><th></th></tr></thead><tbody>${T.map((t, i) =>
