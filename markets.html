@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>mrkts · Markets</title>
+<meta name="description" content="Every market on Hyperliquid in one sortable table: crypto, stocks, indices and commodities, with price, 24h move, volume, open interest, funding and leverage, live.">
+<meta name="theme-color" content="#070a12">
+<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png"><link rel="apple-touch-icon" href="/fav-180.png">
+<meta property="og:title" content="mrkts · Markets"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/m.css?v=5">
+<style>
+.mp { padding: 120px 0 80px; }
+.mph { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; flex-wrap: wrap; }
+.cnt { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 36px; }
+.cnt button { text-align: left; padding: 18px; border-radius: var(--r); background: var(--s1); border: 1px solid var(--line); transition: border-color .2s, transform .2s; }
+.cnt button:hover { transform: translateY(-2px); } .cnt button.on { border-color: rgba(69,230,160,.55); }
+.cnt small { color: var(--mu); font-size: 13px; } .cnt b { display: block; font: 600 28px/1.1 var(--mono); margin-top: 8px; } .cnt em { font-style: normal; font: 12px var(--mono); color: var(--di); }
+.bar2 { display: flex; gap: 10px; margin-top: 20px; align-items: center; flex-wrap: wrap; }
+.bar2 input { height: 44px; flex: 1; min-width: 220px; max-width: 420px; border-radius: 999px; border: 1px solid var(--line2); background: var(--s1); color: var(--tx); padding: 0 16px; font: 14px var(--sans); outline: none; } .bar2 input:focus { border-color: var(--blue); }
+.tw { margin-top: 16px; overflow-x: auto; }
+.tbl th button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; } .tbl th button:hover { color: var(--tx); } .tbl th button.on { color: var(--up); }
+.tbl tbody tr { cursor: pointer; }
+.nmc { display: flex; align-items: center; gap: 12px; } .nmc .ic2 { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font: 700 11px/1 var(--sans); background: var(--s3); border: 1px solid var(--line2); flex: none; }
+.nmc b { display: block; font-weight: 600; } .nmc small { color: var(--di); font: 11.5px var(--mono); }
+.chb { display: inline-block; width: 70px; height: 6px; border-radius: 3px; background: var(--line2); position: relative; vertical-align: middle; margin-left: 10px; }
+.chb i { position: absolute; top: 0; bottom: 0; left: 50%; }
+.p2 { padding: 3px 6px; border-radius: 6px; }
+@media (max-width: 900px) { .cnt { grid-template-columns: repeat(2, 1fr); } .hide-m { display: none; } }
+</style>
+</head>
+<body data-page="markets">
+<main class="wrap mp">
+  <div class="mph"><div><div class="eyebrow"><b>●</b>All markets</div><h1 class="h2">Every market. <span>One table.</span></h1></div><span class="live" id="lv"><i></i><span>Live from Hyperliquid</span></span></div>
+  <div class="cnt" id="cnt"></div>
+  <div class="bar2"><input id="q" placeholder="Search: BTC, Nvidia, gold…" autocomplete="off" spellcheck="false" aria-label="Search markets"><span class="mu" id="shown"></span></div>
+  <div class="tw card"><table class="tbl"><thead><tr><th><button data-s="name">Market</button></th><th class="r"><button data-s="px">Price</button></th><th class="r"><button data-s="ch">24h</button></th><th class="r"><button data-s="vol" class="on">Volume 24h</button></th><th class="r hide-m"><button data-s="oi">Open interest</button></th><th class="r hide-m"><button data-s="fund">Funding / yr</button></th><th class="r hide-m"><button data-s="lev">Max lev.</button></th></tr></thead><tbody id="rows"><tr><td colspan="7" class="empty">Loading every market from Hyperliquid…</td></tr></tbody></table></div>
+</main>
+<script src="/assets/m.js?v=5"></script>
+<script>
+(() => {
+  const { $, $$, esc, px, pct, usd, cls, roll, flash, countTo } = M;
+  let ALL = [], CAT = 'All', SORT = 'vol', DIR = -1, Q = '';
+  const CATS = ['All', 'Crypto', 'Stocks', 'Indices', 'Commodities'];
+  async function load() {
+    try { ALL = await M.markets(); } catch (e) { $('#rows').innerHTML = '<tr><td colspan="7" class="empty">Couldn\'t reach Hyperliquid. Retrying…</td></tr>'; setTimeout(load, 8000); return; }
+    $('#cnt').innerHTML = CATS.map(c => { const R = c === 'All' ? ALL : ALL.filter(r => r.cat === c); return `<button data-c="${c}" class="${c === CAT ? 'on' : ''}"><small>${c === 'All' ? 'All markets' : c}</small><b data-n="${R.length}">0</b><em>${usd(R.reduce((a, r) => a + r.vol, 0))} today</em></button>`; }).join('');
+    $$('#cnt b').forEach(b => countTo(b, +b.dataset.n, v => Math.round(v).toString(), 900)); draw();
+  }
+  function draw() {
+    const q = Q.trim().toLowerCase(); let R = ALL.filter(r => (CAT === 'All' || r.cat === CAT) && (!q || r.sym.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)));
+    R.sort((a, b) => { const x = SORT === 'name' ? a.sym.localeCompare(b.sym) : (a[SORT] || 0) - (b[SORT] || 0); return SORT === 'name' ? x * (DIR === -1 ? 1 : -1) : x * DIR; });
+    $('#shown').textContent = R.length + ' markets';
+    $('#rows').innerHTML = R.length ? R.map(r => { const w = Math.min(50, Math.abs(r.ch) / .1 * 50);
+      return `<tr data-c="${esc(r.coin)}"><td><span class="nmc"><span class="ic2">${esc(r.sym.replace(/[^A-Za-z0-9]/g, '').slice(0, 3))}</span><span><b>${esc(r.sym)}</b><small>${esc(r.name === r.sym ? r.cat : r.name)} · ${r.cat}</small></span></span></td>
+      <td class="r mono"><span class="p2" data-p="${esc(r.coin)}">${px(r.px)}</span></td><td class="r mono ${cls(r.ch)}"><span data-ch="${esc(r.coin)}">${pct(r.ch)}</span><span class="chb hide-m"><i style="${r.ch >= 0 ? 'left:50%' : 'right:50%;left:auto'};width:${w.toFixed(1)}%;background:${r.ch >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span></td>
+      <td class="r mono">${usd(r.vol)}</td><td class="r mono hide-m">${usd(r.oi)}</td><td class="r mono hide-m ${cls(r.fund)}">${(r.fund * 24 * 365 * 100).toFixed(1)}%</td><td class="r mono hide-m">${r.lev}×</td></tr>`; }).join('')
+      : '<tr><td colspan="7" class="empty">No market matches that.</td></tr>';
+  }
+  $('#cnt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; CAT = b.dataset.c; $$('#cnt button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  document.querySelector('thead').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (SORT === b.dataset.s) DIR *= -1; else { SORT = b.dataset.s; DIR = SORT === 'name' ? -1 : -1; } $$('thead button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  $('#q').addEventListener('input', e => { Q = e.target.value; draw(); });
+  $('#rows').addEventListener('click', e => { const t = e.target.closest('tr[data-c]'); if (t) location.href = '/app?m=' + encodeURIComponent(t.dataset.c); });
+  setInterval(async () => { if (document.hidden || !ALL.length) return; try { const m = await M.mids(); for (const r of ALL) { const v = +m[r.coin]; if (!(v > 0) || v === r.px) continue; const d = v - r.px; r.px = v; r.ch = r.prev ? (v - r.prev) / r.prev : r.ch; const el = $(`[data-p="${CSS.escape(r.coin)}"]`); if (el) { roll(el, px(v)); flash(el, d); } const c = $(`[data-ch="${CSS.escape(r.coin)}"]`); if (c) c.textContent = pct(r.ch); } } catch (e) { } }, 4000);
+  load();
+})();
+</script>
+</body>
+</html>

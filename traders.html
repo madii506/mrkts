@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>mrkts · Traders</title>
+<meta name="description" content="Hyperliquid's top traders by profit, read from Hyperliquid's own stats. Open any account's live positions.">
+<meta name="theme-color" content="#070a12">
+<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png"><link rel="apple-touch-icon" href="/fav-180.png">
+<meta property="og:title" content="mrkts · Traders"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/m.css?v=5">
+<style>
+.tp { padding: 120px 0 60px; }
+.thd { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; flex-wrap: wrap; }
+.thd .h2 { max-width: 18ch; }
+.tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.tools input { height: 44px; width: 300px; max-width: 100%; border-radius: 999px; border: 1px solid var(--line2); background: var(--s1); color: var(--tx); padding: 0 16px; font: 14px var(--mono); outline: none; }
+.tools input:focus { border-color: var(--blue); }
+.meta { display: flex; gap: 22px; margin-top: 26px; color: var(--mu); font-size: 13.5px; flex-wrap: wrap; } .meta b { color: var(--tx); font-family: var(--mono); font-weight: 500; }
+.pod { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 40px; }
+.pc { padding: 24px; border-radius: var(--r); background: var(--s1); border: 1px solid var(--line); cursor: pointer; transition: transform .25s, border-color .25s; animation: pin .8s cubic-bezier(.2,.7,.2,1) backwards; }
+.pc:hover { transform: translateY(-3px); border-color: var(--line2); } .pc:first-child { border-color: rgba(69,230,160,.5); background: linear-gradient(180deg, rgba(69,230,160,.08), var(--s1)); }
+@keyframes pin { from { opacity: 0; transform: translateY(20px); } }
+.pc .rk { font: 500 12px/1 var(--mono); color: var(--mu); letter-spacing: .1em; } .pc b { display: block; font-size: 18px; margin-top: 14px; } .pc small { color: var(--di); font: 12px var(--mono); }
+.pc .pn { font: 600 36px/1 var(--mono); letter-spacing: -.03em; margin-top: 20px; } .pc .sub { color: var(--mu); font-size: 13px; margin-top: 8px; }
+.tw { margin-top: 18px; overflow-x: auto; }
+.tbl td .who b { font-weight: 600; } .tbl td .who small { display: block; color: var(--di); font: 12px var(--mono); }
+.tbl tbody tr { cursor: pointer; animation: pin .5s ease backwards; }
+.vb { height: 6px; border-radius: 3px; background: var(--line2); width: 90px; display: inline-block; vertical-align: middle; margin-left: 10px; overflow: hidden; } .vb i { display: block; height: 100%; background: var(--up); }
+.dw { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); background: var(--bg2); border-left: 1px solid var(--line2); z-index: 60; transform: translateX(102%); transition: transform .45s cubic-bezier(.2,.7,.2,1); display: flex; flex-direction: column; }
+.dw.open { transform: none; }
+.dwh { display: flex; justify-content: space-between; align-items: center; padding: 22px; border-bottom: 1px solid var(--line); } .dwh b { font-size: 18px; } .dwh small { display: block; color: var(--di); font: 12px var(--mono); margin-top: 4px; }
+.dwx { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line2); font-size: 20px; }
+.dwb { padding: 22px; overflow-y: auto; flex: 1; }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .kv div { padding: 14px; border-radius: 12px; background: var(--s1); border: 1px solid var(--line); } .kv small { color: var(--di); font-size: 12px; } .kv b { display: block; font: 600 20px/1.2 var(--mono); margin-top: 6px; }
+.pos { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; } .pr { display: grid; grid-template-columns: 1fr auto; gap: 4px; padding: 14px; border-radius: 12px; background: var(--s1); border: 1px solid var(--line); animation: pin .5s ease backwards; }
+.pr b { font-weight: 600; } .pr small { display: block; margin-top: 4px; color: var(--di); font: 12px var(--mono); } .pr .r b { font-family: var(--mono); font-weight: 500; }
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 55; opacity: 0; pointer-events: none; transition: opacity .3s; } .scrim.on { opacity: 1; pointer-events: auto; }
+@media (max-width: 900px) { .pod { grid-template-columns: 1fr; } .hide-m { display: none; } }
+</style>
+</head>
+<body data-page="traders">
+<main class="wrap tp">
+  <div class="thd">
+    <div><div class="eyebrow"><b>●</b>Leaderboard</div><h1 class="h2">Trade with the best. <span>Every trade is public.</span></h1></div>
+    <div class="tools"><div class="seg" id="win"><button data-w="day">24h</button><button data-w="week">7d</button><button class="on" data-w="month">30d</button><button data-w="allTime">All time</button></div>
+      <input id="find" placeholder="Search or paste 0x address" spellcheck="false" autocomplete="off" aria-label="Search traders"></div>
+  </div>
+  <div class="meta" id="meta"><span>Reading Hyperliquid's leaderboard…</span></div>
+  <div class="pod" id="pod"></div>
+  <div class="tw card"><table class="tbl"><thead><tr><th>#</th><th>Trader</th><th class="r">Profit</th><th class="r">Return</th><th class="r hide-m">Account</th><th class="r hide-m">All time</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div>
+  <p class="fine" style="text-align:center">From Hyperliquid's public leaderboard, refreshed every few minutes. Accounts with at least $10K. Past profit says nothing about the next trade.</p>
+</main>
+<div class="scrim" id="scrim"></div>
+<aside class="dw" id="dw" aria-live="polite"><div class="dwh"><div><b id="dwN">Trader</b><small id="dwA"></small></div><button class="dwx" id="dwx" aria-label="Close">×</button></div><div class="dwb" id="dwb"></div></aside>
+<script src="/assets/m.js?v=5"></script>
+<script>
+(() => {
+  const { $, $$, esc, usd, pct, short, cls, countTo, px } = M;
+  let D = null, WIN = 'month', F = '';
+  const P = new URLSearchParams(location.search);
+  async function load() {
+    try { D = await M.top(); } catch (e) { $('#meta').innerHTML = '<span>Couldn\'t read the leaderboard just now. Retrying…</span>'; setTimeout(load, 10000); return; }
+    $('#meta').innerHTML = `<span>Traders ranked <b>${(D.traders || 0).toLocaleString('en-US')}</b></span><span>Updated <b>${new Date(D.asOf).toISOString().slice(11, 16)} UTC</b></span><span>Source <b>Hyperliquid</b></span>`;
+    draw(); if (P.get('a')) open(P.get('a'));
+  }
+  function list() { const L = (D && D.top[WIN]) || [], q = F.trim().toLowerCase(); return q ? L.filter(t => t.a.toLowerCase().includes(q) || (t.n || '').toLowerCase().includes(q)) : L; }
+  function draw() {
+    const L = list(), lbl = { day: '24 hours', week: '7 days', month: '30 days', allTime: 'all time' }[WIN];
+    $('#pod').innerHTML = L.slice(0, 3).map((t, i) => `<div class="pc" data-a="${t.a}" style="animation-delay:${i * 90}ms"><span class="rk">#${i + 1} · ${lbl.toUpperCase()}</span><b>${esc(t.n || short(t.a))}</b><small>${short(t.a)}</small><div class="pn ${cls(t.pnl)}" data-to="${t.pnl}">—</div><div class="sub">Return ${pct(t.roi)} · account ${usd(t.av)}</div></div>`).join('');
+    $$('#pod .pn').forEach(el => countTo(el, +el.dataset.to, v => usd(v, true), 1300));
+    const mx = Math.max(1, ...L.map(t => Math.abs(t.pnl)));
+    $('#rows').innerHTML = L.length ? L.slice(0, 100).map((t, i) => `<tr data-a="${t.a}" style="animation-delay:${Math.min(i, 20) * 25}ms"><td class="mono mu">${i + 1}</td><td><span class="who"><b>${esc(t.n || short(t.a))}</b><small>${short(t.a)}</small></span></td>
+      <td class="r mono ${cls(t.pnl)}">${usd(t.pnl, true)}<span class="vb hide-m"><i style="width:${(Math.abs(t.pnl) / mx * 100).toFixed(1)}%;background:${t.pnl >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span></td><td class="r mono ${cls(t.roi)}">${pct(t.roi)}</td><td class="r mono hide-m">${usd(t.av)}</td><td class="r mono hide-m ${cls(t.all)}">${usd(t.all, true)}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="empty">No trader matches that.</td></tr>';
+  }
+  $('#win').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#win button').forEach(x => x.classList.toggle('on', x === b)); WIN = b.dataset.w; draw(); });
+  $('#find').addEventListener('input', e => { F = e.target.value; if (/^0x[0-9a-f]{40}$/i.test(F.trim())) open(F.trim()); draw(); });
+  document.addEventListener('click', e => { const r = e.target.closest('[data-a]'); if (r) open(r.dataset.a); });
+  // the drawer: live positions for one account
+  async function open(a) {
+    a = a.toLowerCase(); const t = D && Object.values(D.top).flat().find(x => x.a.toLowerCase() === a);
+    $('#dwN').textContent = t && t.n ? t.n : short(a); $('#dwA').textContent = a; $('#dw').classList.add('open'); $('#scrim').classList.add('on');
+    $('#dwb').innerHTML = '<div class="empty">Reading positions from Hyperliquid…</div>';
+    history.replaceState(null, '', '?a=' + a);
+    try { const { value, pos } = await M.account(a); const up = pos.reduce((s, p) => s + +p.unrealizedPnl, 0);
+      $('#dwb').innerHTML = `<div class="kv"><div><small>Account value</small><b>${usd(value)}</b></div><div><small>Unrealized</small><b class="${cls(up)}">${usd(up, true)}</b></div>${t ? `<div><small>Profit 30d</small><b class="${cls(t.month)}">${usd(t.month, true)}</b></div><div><small>Profit all time</small><b class="${cls(t.all)}">${usd(t.all, true)}</b></div>` : ''}</div>
+        <div class="pos">${pos.length ? pos.map((p, i) => { const s = +p.szi; return `<div class="pr" style="animation-delay:${i * 50}ms"><div><b>${esc(p.coin.replace('xyz:', ''))} <span class="${s > 0 ? 'up' : 'dn'}">${s > 0 ? 'Long' : 'Short'}</span></b><small>${Math.abs(s).toLocaleString('en-US', { maximumFractionDigits: 4 })} @ ${px(+p.entryPx)} · ${p.leverage ? p.leverage.value + '×' : ''}</small></div><div class="r"><b class="${cls(+p.unrealizedPnl)}">${usd(+p.unrealizedPnl, true)}</b><small>${usd(+p.positionValue)}</small></div></div>`; }).join('') : '<div class="empty">No open positions right now.</div>'}</div>
+        <div style="display:flex;gap:10px;margin-top:20px"><a class="btn" href="/app?a=${a}">Open in terminal <span class="ar">→</span></a><a class="btn ghost" href="https://app.hyperliquid.xyz/explorer/address/${a}" target="_blank" rel="noopener">Explorer ↗</a></div>`;
+    } catch (e) { $('#dwb').innerHTML = '<div class="empty">Couldn\'t read that account just now.</div>'; }
+  }
+  const close = () => { $('#dw').classList.remove('open'); $('#scrim').classList.remove('on'); history.replaceState(null, '', location.pathname); };
+  $('#dwx').addEventListener('click', close); $('#scrim').addEventListener('click', close); addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  load();
+})();
+</script>
+</body>
+</html>

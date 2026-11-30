@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>mrkts · Calculator</title>
+<meta name="description" content="Position calculator for any Hyperliquid market at the live price: margin, liquidation price, fees, funding per day and what each move does to you.">
+<meta name="theme-color" content="#070a12">
+<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png"><link rel="apple-touch-icon" href="/fav-180.png">
+<meta property="og:title" content="mrkts · Calculator"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/m.css?v=5">
+<style>
+.cp { padding: 120px 0 80px; }
+.cg { display: grid; grid-template-columns: 420px 1fr; gap: 14px; margin-top: 40px; }
+.ins { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.ins label { display: flex; flex-direction: column; gap: 8px; color: var(--mu); font-size: 13px; }
+.ins select, .ins input[type=number] { height: 48px; border-radius: 12px; border: 1px solid var(--line2); background: var(--bg); color: var(--tx); padding: 0 14px; font: 500 16px var(--mono); outline: none; }
+.ins select:focus, .ins input:focus { border-color: var(--blue); }
+.side2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .side2 button { height: 48px; border-radius: 12px; border: 1px solid var(--line2); font-weight: 600; color: var(--mu); }
+.side2 button.on[data-s=long] { background: rgba(69,230,160,.12); border-color: var(--up); color: var(--up); } .side2 button.on[data-s=short] { background: rgba(255,107,120,.12); border-color: var(--dn); color: var(--dn); }
+input[type=range] { width: 100%; accent-color: #45e6a0; height: 28px; }
+.levv { display: flex; justify-content: space-between; color: var(--tx); font: 500 15px var(--mono); }
+.outs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-content: start; }
+.o { padding: 20px; min-height: 120px; display: flex; flex-direction: column; justify-content: space-between; } .o small { color: var(--mu); font-size: 13px; } .o b { font: 600 26px/1.1 var(--mono); letter-spacing: -.02em; } .o em { font-style: normal; color: var(--di); font: 12px var(--mono); }
+.o.big { grid-column: span 3; flex-direction: row; align-items: center; gap: 30px; flex-wrap: wrap; } .o.big b { font-size: 40px; }
+.gauge { flex: 1; min-width: 240px; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--dn), #f2a37e 40%, var(--up)); position: relative; }
+.gauge i { position: absolute; top: -6px; width: 4px; height: 24px; border-radius: 2px; background: #fff; transition: left .5s cubic-bezier(.2,.7,.2,1); }
+.sc { grid-column: span 3; padding: 20px; } .sc table { width: 100%; border-collapse: collapse; } .sc td, .sc th { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: right; font: 14px var(--mono); } .sc th { color: var(--di); font-size: 11.5px; letter-spacing: .08em; } .sc td:first-child, .sc th:first-child { text-align: left; }
+@media (max-width: 1000px) { .cg { grid-template-columns: 1fr; } .outs { grid-template-columns: 1fr 1fr; } .o.big, .sc { grid-column: span 2; } }
+</style>
+</head>
+<body data-page="calc">
+<main class="wrap cp">
+  <div class="eyebrow"><b>●</b>Calculator</div><h1 class="h2">Know the trade <span>before you take it.</span></h1>
+  <p class="lede">Pick any market at its live price, a side, a size and leverage. mrkts works out the margin, roughly where you get liquidated, the fees and what funding costs you per day.</p>
+  <div class="cg">
+    <div class="card ins">
+      <label>Market<select id="mk"><option>Loading…</option></select></label>
+      <div class="side2" id="sd"><button class="on" data-s="long">Long</button><button data-s="short">Short</button></div>
+      <label>Size in USD<input type="number" id="sz" value="10000" min="10" step="100"></label>
+      <label>Entry price<input type="number" id="en" step="any"></label>
+      <label><span class="levv"><span>Leverage</span><span id="lvv">5×</span></span><input type="range" id="lv" min="1" max="40" value="5"></label>
+    </div>
+    <div class="outs">
+      <div class="card o big"><div><small>Liquidation price, roughly</small><br><b id="liq">—</b><br><em id="liqd"></em></div><div class="gauge" title="Distance to liquidation"><i id="gi"></i></div></div>
+      <div class="card o"><small>Margin</small><b id="mg">—</b><em>size ÷ leverage</em></div>
+      <div class="card o"><small>Fees in and out</small><b id="fe">—</b><em>at the base taker fee, 0.045% each way</em></div>
+      <div class="card o"><small>Funding per day</small><b id="fd">—</b><em id="fde">at the live rate</em></div>
+      <div class="card sc"><table><thead><tr><th>IF THE PRICE MOVES</th><th>PRICE</th><th>PROFIT</th><th>ON MARGIN</th></tr></thead><tbody id="scn"></tbody></table></div>
+    </div>
+  </div>
+  <p class="fine">Estimates. The liquidation price assumes an isolated position and Hyperliquid's maintenance margin of half the initial margin at max leverage; cross margin, fees and funding move it. Perps are risky.</p>
+</main>
+<script src="/assets/m.js?v=5"></script>
+<script>
+(async () => {
+  const { $, $$, esc, px, usd, pct, cls, roll } = M; let A = [], side = 'long';
+  try { A = await M.markets(); } catch (e) { $('#mk').innerHTML = '<option>Couldn\'t reach Hyperliquid</option>'; return; }
+  $('#mk').innerHTML = A.map(r => `<option value="${esc(r.coin)}">${esc(r.sym)} · ${esc(r.name === r.sym ? r.cat : r.name)}</option>`).join('');
+  const P = new URLSearchParams(location.search); if (P.get('m') && A.find(r => r.coin === P.get('m'))) $('#mk').value = P.get('m');
+  const cur = () => A.find(r => r.coin === $('#mk').value);
+  function pick() { const r = cur(); $('#en').value = +r.px.toPrecision(6); $('#lv').max = r.lev; if (+$('#lv').value > r.lev) $('#lv').value = r.lev; calc(); }
+  function calc() {
+    const r = cur(), S = Math.max(0, +$('#sz').value || 0), E = +$('#en').value || r.px, L = +$('#lv').value, mmr = .5 / r.lev, dir = side === 'long' ? 1 : -1;
+    $('#lvv').textContent = L + '×';
+    const liq = side === 'long' ? E * (1 - (1 / L - mmr)) : E * (1 + (1 / L - mmr)), dist = Math.abs(liq - E) / E;
+    roll($('#liq'), L <= 1 && side === 'long' ? 'none at 1×' : px(liq)); $('#liqd').textContent = (side === 'long' ? 'a fall of ' : 'a rise of ') + (dist * 100).toFixed(2) + '% from entry';
+    $('#gi').style.left = Math.min(98, Math.max(1, dist / .5 * 100)).toFixed(1) + '%';
+    roll($('#mg'), usd(S / L)); roll($('#fe'), usd(S * .00045 * 2));
+    const fd = -dir * r.fund * 24 * S; const f = $('#fd'); roll(f, usd(fd, true)); f.className = cls(fd); $('#fde').textContent = (r.fund * 100).toFixed(4) + '% an hour, ' + (fd >= 0 ? 'paid to you' : 'you pay');
+    $('#scn').innerHTML = [-.1, -.05, -.01, .01, .05, .1].map(m => { const p = S * m * dir, roe = p / (S / L); const gone = roe <= -1;
+      return `<tr><td class="${m >= 0 ? 'up' : 'dn'}">${pct(m)}</td><td>${px(E * (1 + m))}</td><td class="${cls(p)}">${gone ? 'liquidated' : usd(p, true)}</td><td class="${cls(p)}">${gone ? '−100%' : pct(roe)}</td></tr>`; }).join('');
+  }
+  $('#mk').addEventListener('change', pick); ['#sz', '#en', '#lv'].forEach(s => $(s).addEventListener('input', calc));
+  $('#sd').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; side = b.dataset.s; $$('#sd button').forEach(x => x.classList.toggle('on', x === b)); calc(); });
+  pick();
+})();
+</script>
+</body>
+</html>

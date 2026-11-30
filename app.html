@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>mrkts · Terminal</title>
+<meta name="description" content="Every market on Hyperliquid in one terminal: live chart, order book, trades and any trader's positions. Launched on Elysium.">
+<meta name="theme-color" content="#070a12">
+<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png"><link rel="apple-touch-icon" href="/fav-180.png">
+<meta property="og:title" content="mrkts · Terminal"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/m.css?v=5">
+<link rel="stylesheet" href="/assets/app.css?v=3">
+</head>
+<body data-page="app">
+<main class="term">
+  <section class="mhead" id="mHead">
+    <div class="mid"><span class="ic" id="hIc">—</span><div><b id="hName">Loading markets…</b><small id="hSym" class="mono">HYPERLIQUID</small></div></div>
+    <div class="hp"><b class="mono" id="hPx">—</b><span class="mono" id="hCh">—</span><span class="pill hrs" id="hHrs" hidden><i class="dot"></i><span></span></span></div>
+    <div class="hs"><div><small>24h volume</small><b class="mono" id="hVol">—</b></div><div><small>Open interest</small><b class="mono" id="hOi">—</b></div><div><small>Funding / hour</small><b class="mono" id="hFund">—</b></div><div><small>Max leverage</small><b class="mono" id="hLev">—</b></div></div>
+    <a class="btn green" id="hTrade" href="https://app.hyperliquid.xyz/trade" target="_blank" rel="noopener">Trade on Hyperliquid <span class="ar">↗</span></a>
+  </section>
+  <div class="tgrid2">
+    <aside class="side card">
+      <div class="srch"><input id="q" placeholder="Search 300+ markets" autocomplete="off" spellcheck="false" aria-label="Search markets"><kbd>/</kbd></div>
+      <div class="seg cats" id="cats"><button class="on" data-c="All">All</button><button data-c="Crypto">Crypto</button><button data-c="Stocks">Stocks</button><button data-c="Indices">Index</button><button data-c="Commodities">Cmdty</button></div>
+      <div class="list" id="list"><div class="empty">Loading markets from Hyperliquid…</div></div>
+    </aside>
+    <section class="chartc card">
+      <div class="ctop"><div class="seg" id="iv"><button data-i="15m">15m</button><button class="on" data-i="1h">1h</button><button data-i="4h">4h</button><button data-i="1d">1D</button></div><div class="ohlc mono" id="ohlc"></div></div>
+      <div class="cwrap"><canvas id="cv"></canvas><div class="cload" id="cload">Loading chart…</div></div>
+    </section>
+    <aside class="right">
+      <div class="card book"><div class="bh"><b>Order book</b><span class="live"><i></i><span>Live</span></span></div><div class="bcols mono"><span>Price</span><span class="r">Size</span><span class="r">Total</span></div><div id="asks" class="lv asks"></div><div class="spread mono" id="spread">—</div><div id="bids" class="lv bids"></div></div>
+      <div class="card trades"><div class="bh"><b>Trades</b><span class="mono di" id="tCount"></span></div><div class="bcols mono"><span>Price</span><span class="r">Size</span><span class="r">Time</span></div><div id="trades" class="tl"></div></div>
+    </aside>
+  </div>
+  <section class="card look">
+    <div class="lh"><div><b>Any trader's positions</b><small class="mu">Every account on Hyperliquid is public. Paste an address, or pick one from the <a href="/traders">leaderboard</a>.</small></div>
+      <form id="lf" class="lf"><input id="addr" placeholder="0x… trader address" spellcheck="false" autocomplete="off" aria-label="Trader address"><button class="btn" type="submit">Look up</button></form></div>
+    <div id="lout"><div class="empty">No address yet.</div></div>
+  </section>
+  <p class="disc">Prices and books are read live from Hyperliquid's public API in your browser. Trading happens on Hyperliquid from your own account; trading straight from Elysium contracts opens with Elysium's network upgrade. Perps are risky.</p>
+</main>
+<script src="/assets/m.js?v=5"></script>
+<script src="/assets/app.js?v=4"></script>
+</body>
+</html>

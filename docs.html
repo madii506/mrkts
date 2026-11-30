@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>mrkts · Docs</title>
+<meta name="description" content="How mrkts works: every market on Hyperliquid in one terminal, launched on Elysium. Data sources, the terminal, traders, Elysium, $MRKTS, roadmap and risks.">
+<meta name="theme-color" content="#070a12">
+<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png"><link rel="apple-touch-icon" href="/fav-180.png">
+<meta property="og:title" content="mrkts · Docs"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/m.css?v=5">
+<style>
+.dk { display: grid; grid-template-columns: 240px 1fr; gap: 60px; padding: 120px 0 80px; }
+.toc { position: sticky; top: 96px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
+.toc a { padding: 9px 12px; border-radius: 10px; color: var(--mu); font-size: 14px; border-left: 2px solid transparent; transition: color .2s, background .2s; }
+.toc a:hover { color: var(--tx); } .toc a.on { color: var(--tx); background: var(--s1); border-left-color: var(--up); }
+.doc { max-width: 760px; }
+.doc h1 { font: 650 clamp(36px, 5vw, 56px)/1.05 var(--sans); letter-spacing: -.04em; font-variation-settings: 'opsz' 32; }
+.doc h1 span { color: var(--mu); }
+.doc .intro { color: var(--mu); font-size: 18px; margin-top: 18px; }
+.doc section { padding-top: 64px; scroll-margin-top: 80px; }
+.doc h2 { font: 650 28px/1.15 var(--sans); letter-spacing: -.03em; display: flex; align-items: baseline; gap: 14px; }
+.doc h2 em { font: 500 13px/1 var(--mono); color: var(--up); font-style: normal; }
+.doc p, .doc li { color: #c3cbd9; margin-top: 14px; font-size: 16px; line-height: 1.7; }
+.doc ul { padding-left: 20px; } .doc li { margin-top: 8px; }
+.doc b { color: var(--tx); }
+.doc a.ln { color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
+.road { display: grid; gap: 10px; margin-top: 20px; }
+.rd { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 18px; border-radius: 12px; background: var(--s1); border: 1px solid var(--line); }
+.rd .pill { align-self: start; } .rd b { display: block; } .rd p { margin-top: 6px; font-size: 14.5px; }
+.callout { margin-top: 20px; padding: 18px 20px; border-radius: 12px; border: 1px solid var(--line2); background: var(--s1); color: var(--mu); font-size: 14.5px; }
+@media (max-width: 900px) { .dk { grid-template-columns: 1fr; gap: 20px; } .toc { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; } .toc a { white-space: nowrap; } .rd { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="docs">
+<main class="wrap dk">
+  <nav class="toc" id="toc"><a href="#what">What mrkts is</a><a href="#markets">The markets</a><a href="#terminal">The terminal</a><a href="#traders">Traders</a><a href="#elysium">Elysium</a><a href="#token">$MRKTS</a><a href="#road">Roadmap</a><a href="#risk">Risks</a><a href="#links">Links</a></nav>
+  <article class="doc">
+    <h1>Every market. <span>Every hour.</span></h1>
+    <p class="intro">mrkts is a terminal for every market on Hyperliquid, open around the clock, launched on Elysium. These docs say exactly what it does today and what comes next.</p>
+
+    <section id="what"><h2><em>01</em>What mrkts is</h2>
+      <p>Hyperliquid lists more than 300 perpetual markets: crypto, and through its HIP-3 markets, stocks, indices and commodities like gold and oil. They trade 24 hours a day, 7 days a week, while every stock exchange on earth keeps office hours.</p>
+      <p>mrkts puts all of them on one screen, live: a board of every market, a candle chart, the order book, the trade tape, and any trader's open positions. Every number is read from Hyperliquid's public API in your browser. Nothing is typed in by hand.</p></section>
+
+    <section id="markets"><h2><em>02</em>The markets</h2>
+      <ul><li><b>Crypto.</b> Hyperliquid's main perpetual markets: Bitcoin, Ethereum, HYPE, Solana and 200+ more.</li>
+        <li><b>Stocks, indices and commodities.</b> HIP-3 markets deployed on Hyperliquid by XYZ: the S&amp;P 500, a Nasdaq-style 100, Nvidia, Tesla, Apple, gold, silver, oil and more.</li>
+        <li><b>Live prices.</b> Mid prices refresh every few seconds; the order book every 2.5 seconds; trades every 3 seconds.</li></ul>
+      <div class="callout">These are perpetual futures that track a price. You hold price exposure, not shares or metal.</div></section>
+
+    <section id="terminal"><h2><em>03</em>The terminal</h2>
+      <ul><li><b>Search everything.</b> Press <span class="mono">/</span> and type: BTC, Nvidia, gold. Arrow keys move through the list.</li>
+        <li><b>Chart.</b> 15-minute, hourly, 4-hour and daily candles with volume, a crosshair and the live last price.</li>
+        <li><b>Book and tape.</b> The top of Hyperliquid's order book with depth bars and the spread, and the latest trades as they print.</li>
+        <li><b>Any trader.</b> Paste any address and see its open positions, entry prices, leverage and liquidation prices.</li>
+        <li><b>Trade.</b> One click takes you to the same market on Hyperliquid, where you trade from your own account.</li></ul></section>
+
+    <section id="traders"><h2><em>04</em>Traders</h2>
+      <p>Every account on Hyperliquid is public, so its leaderboard can't be faked. mrkts reads Hyperliquid's own leaderboard every few minutes, keeps accounts with at least $10K, and ranks them by profit over 24 hours, 7 days, 30 days or all time. Open any trader to see their live positions.</p></section>
+
+    <section id="elysium"><h2><em>05</em>Elysium</h2>
+      <p>Elysium is a fast chain for Hyperliquid, built by Kinetiq. mrkts launches there because Elysium is built for exactly this:</p>
+      <ul><li><b>100 ms blocks</b> and <b>HYPE as gas</b>.</li>
+        <li><b>Native reads.</b> Contracts read Hyperliquid's order books, prices and positions directly, with no oracle in between.</li>
+        <li><b>Trading from contracts.</b> Contracts can place orders on Hyperliquid through a trade-only agent that can never withdraw. This ships in Elysium's network upgrade, about four weeks after mainnet.</li>
+        <li><b>Builders get paid.</b> 25% of Elysium's sequencer fees go back to the apps that generate them, and 50% buys back and burns KNTQ.</li></ul></section>
+
+    <section id="token"><h2><em>06</em>$MRKTS</h2>
+      <p>$MRKTS is the token behind the terminal, launched on Elysium.</p>
+      <ul><li><b>Buybacks.</b> mrkts' builder share of Elysium sequencer fees, and the fees from trading through mrkts once that opens, buy $MRKTS back.</li>
+        <li><b>KNTQ pledge.</b> A share of every buyback goes to KNTQ buybacks, like the projects on Elysium's ecosystem page.</li>
+        <li><b>Public.</b> Every buyback is an Elysium transaction, listed here with its link.</li></ul>
+      <div class="callout"><b>Contract address:</b> announced at launch on X and on this page. Anything calling itself $MRKTS before that isn't us.</div></section>
+
+    <section id="road"><h2><em>07</em>Roadmap</h2>
+      <div class="road">
+        <div class="rd"><span class="pill"><i class="dot up" style="width:7px;height:7px;border-radius:50%;background:var(--up);display:inline-block"></i>Live now</span><div><b>The terminal and the board</b><p>Every Hyperliquid market, the chart, the book, the tape, the leaderboard and any trader's positions.</p></div></div>
+        <div class="rd"><span class="pill">With the upgrade</span><div><b>Trade from Elysium</b><p>Orders from Elysium contracts in about 100 ms through a trade-only agent on your own Hyperliquid account.</p></div></div>
+        <div class="rd"><span class="pill">With the upgrade</span><div><b>Copy a trader</b><p>Follow any public trader with your own amount, your own account, stop any time.</p></div></div>
+        <div class="rd"><span class="pill">After that</span><div><b>Alerts and watchlists</b><p>Price, funding and position alerts for any market or trader.</p></div></div>
+      </div></section>
+
+    <section id="risk"><h2><em>08</em>Risks</h2>
+      <ul><li>Perpetual futures use leverage. You can lose your whole position quickly.</li>
+        <li>Past profit on the leaderboard says nothing about the next trade.</li>
+        <li>mrkts shows data from Hyperliquid. If Hyperliquid's API is slow or down, mrkts shows that instead of guessing.</li>
+        <li>mrkts is independent and not affiliated with Hyperliquid, Kinetiq or XYZ. Nothing here is financial advice.</li></ul></section>
+
+    <section id="links"><h2><em>09</em>Links</h2>
+      <ul><li><a class="ln" href="https://app.hyperliquid.xyz" target="_blank" rel="noopener">Hyperliquid</a></li><li><a class="ln" href="https://elysium.kinetiq.xyz" target="_blank" rel="noopener">Elysium</a></li><li><a class="ln" href="https://x.com/Enter_Elysium" target="_blank" rel="noopener">Elysium on X</a></li></ul></section>
+  </article>
+</main>
+<script src="/assets/m.js?v=5"></script>
+<script>
+(() => { const L = M.$$('#toc a'), S = L.map(a => document.querySelector(a.getAttribute('href')));
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) L.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-30% 0px -60% 0px' });
+  S.forEach(s => s && io.observe(s)); })();
+</script>
+</body>
+</html>
