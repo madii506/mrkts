@@ -5,12 +5,12 @@
 <style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>mrkts · Terminal</title>
-<meta name="description" content="Every perp on Hyperliquid in one terminal: crypto, stocks, indices, commodities, FX and pre-IPO markets. Live chart, order book, depth, trades, an order ticket, funding history and any trader's positions. Launched on Elysium.">
+<meta name="description" content="Trade every perp on Hyperliquid from one terminal: crypto, stocks, indices, commodities, FX and pre-IPO markets. Live chart, order book, order flow, big trades, a market map, and orders signed in your browser. Launched on Elysium.">
 <meta name="theme-color" content="#070a12">
 <link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png?v=3"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png?v=3"><link rel="icon" href="/favicon.ico?v=3" sizes="any"><link rel="apple-touch-icon" href="/fav-180.png?v=3">
 <meta property="og:title" content="mrkts · Terminal"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/assets/m.css?v=8">
-<link rel="stylesheet" href="/assets/app.css?v=8">
+<link rel="stylesheet" href="/assets/m.css?v=9">
+<link rel="stylesheet" href="/assets/app.css?v=9">
 </head>
 <body data-page="app">
 <main class="tm">
@@ -18,7 +18,7 @@
   <header class="th card">
     <button class="mkb" id="mkb" aria-haspopup="dialog" title="All markets (/)"><span class="ic lg" id="hIc">—</span><span class="mkn"><b id="hName">Loading markets…</b><small class="mono" id="hSym">HYPERLIQUID</small></span><svg class="car" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 5.5 7 9l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="fav" id="fav" aria-label="Add to favourites" title="Favourite (F)">☆</button>
-    <div class="hp"><b class="mono" id="hPx">—</b><span class="mono" id="hCh">—</span><span class="pill hrs" id="hHrs" hidden><i class="dot"></i><span></span></span></div>
+    <div class="hp"><b class="mono" id="hPx">—</b><i class="hdir" id="hDir" aria-hidden="true"></i><span class="mono" id="hCh">—</span><span class="pill hrs" id="hHrs" hidden><i class="dot"></i><span></span></span></div>
     <div class="hs" id="hs">
       <div><small>Mark</small><b class="mono" id="hMark">—</b></div>
       <div><small>Oracle</small><b class="mono" id="hOra">—</b></div>
@@ -59,12 +59,14 @@
     </aside>
 
     <!-- order ticket -->
-    <aside class="card tk" id="tk">
+    <aside class="card tk long" id="tk">
       <div class="side2" id="sd"><button data-s="long" class="on">Long</button><button data-s="short">Short</button></div>
       <div class="tabs" id="ot"><button data-o="market" class="on">Market</button><button data-o="limit">Limit</button></div>
+      <div class="tacct" id="tAcct" hidden></div>
       <label class="fld">Size<span class="inp"><input id="tSz" type="number" value="1000" min="10" step="10" inputmode="decimal"><span>USD</span></span></label>
       <div class="qs" id="qs"><button data-v="100">$100</button><button data-v="1000">$1K</button><button data-v="10000">$10K</button><button data-v="100000">$100K</button></div>
       <label class="fld lim" hidden>Limit price<span class="inp"><input id="tPx" type="number" step="any" inputmode="decimal"><span>USD</span></span></label>
+      <div class="chks"><label class="chk"><input type="checkbox" id="tRo"><span>Reduce only</span></label><label class="chk lim" hidden><input type="checkbox" id="tPo"><span>Post only</span></label></div>
       <label class="fld"><span class="lvr"><span>Leverage</span><b class="mono" id="tLvV">10×</b></span><input id="tLv" type="range" min="1" max="40" value="10"></label>
       <dl class="tko">
         <div><dt>Size</dt><dd class="mono" id="oQty">—</dd></div>
@@ -75,8 +77,10 @@
         <div><dt>Fee</dt><dd class="mono" id="oFee">—</dd></div>
         <div><dt>Funding / 1h</dt><dd class="mono" id="oFund">—</dd></div>
       </dl>
-      <a class="btn green tgo" id="tGo" href="https://app.hyperliquid.xyz/trade" target="_blank" rel="noopener">Long on Hyperliquid <span class="ar">↗</span></a>
-      <p class="tkn">You place the order on Hyperliquid, from your own account. Estimates use the live order book and the base fee tier.</p>
+      <div class="tact" id="tAct"><button class="btn green tgo" id="tGo" type="button" data-k="conn">Connect wallet to trade</button></div>
+      <div class="tcf" id="tCf" hidden><p id="tCfT"></p><div class="tcfb"><button class="btn green" id="tCfY" type="button">Confirm</button><button class="btn ghost" id="tCfN" type="button">Back</button></div></div>
+      <p class="tkn"></p>
+      <div class="tlinks"><a id="tHl" href="https://app.hyperliquid.xyz/trade" target="_blank" rel="noopener">Open on Hyperliquid ↗</a><button type="button" class="lnk2" id="tOff" hidden>Turn off trading here</button></div>
     </aside>
   </div>
 
@@ -100,7 +104,7 @@
     <div class="bpv" data-v="ldr" hidden><div class="ldr" id="ldr"><div class="empty">Loading the leaderboard…</div></div></div>
     <div class="bpv" data-v="mov" hidden><div class="mvw"><div><h3 class="up">Up the most</h3><div id="mvU"></div></div><div><h3 class="dn">Down the most</h3><div id="mvD"></div></div></div></div>
   </section>
-  <p class="disc">Prices, books, trades and funding are read live from Hyperliquid's public API in your browser, across every perp dex Hyperliquid lists. Trading happens on Hyperliquid from your own account; trading straight from Elysium contracts opens with Elysium's network upgrade. Perps are risky.</p>
+  <p class="disc">Prices, books, trades and funding are read live from Hyperliquid in your browser, across every perp dex Hyperliquid lists. Orders are signed in your browser by a trading key your wallet approves, and go straight to your own Hyperliquid account; mrkts never holds funds or keys on a server. Trading straight from Elysium contracts opens with Elysium's network upgrade. Perps are risky.</p>
 </main>
 
 <!-- every market -->
@@ -111,7 +115,9 @@
     <div class="pkt"><table class="tbl"><thead><tr><th class="st"></th><th><button data-s="sym">Market</button></th><th class="r"><button data-s="px">Price</button></th><th class="r"><button data-s="ch">24h</button></th><th class="r"><button data-s="vol" class="on">Volume</button></th><th class="r hm"><button data-s="oi">Open interest</button></th><th class="r hm"><button data-s="fund">Funding / yr</button></th><th class="r hm"><button data-s="lev">Max lev.</button></th></tr></thead><tbody id="pr"></tbody></table></div>
   </div>
 </div>
-<script src="/assets/m.js?v=10"></script>
-<script src="/assets/app.js?v=9"></script>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="/assets/m.js?v=11"></script>
+<script src="/assets/hl.js?v=1"></script>
+<script src="/assets/app.js?v=10"></script>
 </body>
 </html>

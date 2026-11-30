@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#070a12">
 <link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png?v=3"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png?v=3"><link rel="icon" href="/favicon.ico?v=3" sizes="any"><link rel="apple-touch-icon" href="/fav-180.png?v=3">
 <meta property="og:title" content="mrkts · Docs"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/assets/m.css?v=8">
+<link rel="stylesheet" href="/assets/m.css?v=9">
 <style>
 .dk { display: grid; grid-template-columns: 250px 1fr; gap: 56px; padding: 110px 0 80px; }
 .toc { position: sticky; top: 88px; align-self: start; display: flex; flex-direction: column; gap: 1px; max-height: calc(100vh - 110px); overflow-y: auto; scrollbar-width: thin; padding-right: 6px; }
@@ -150,12 +150,16 @@
       <p>The markets on Hyperliquid never close. The exchanges their prices come from do. mrkts shows which ones are open, using each exchange's regular weekday session in local time. Holidays are not included.</p>
       <div class="dtw"><table class="dt" id="hrs"><thead><tr><th>Exchange</th><th>City</th><th>Regular session, local time</th><th class="r">Right now</th></tr></thead><tbody></tbody></table></div></section>
 
-    <section id="connect"><h2><em>08</em>Connecting</h2>
-      <p><b>Connect</b> lets mrkts read one address: your Hyperliquid account. It is read-only.</p>
-      <ul><li>Pick a browser wallet (any wallet that announces itself to the page, such as MetaMask, Rabby or Phantom), or paste any address.</li>
-        <li>mrkts only asks the wallet which account to show. It never asks the wallet to sign a message or send a transaction.</li>
-        <li>The address is kept in your browser so the terminal opens on your positions. <b>Disconnect</b> forgets it.</li></ul>
-      <div class="callout w">If anything claiming to be mrkts ever asks you to sign or approve something, it isn't this site.</div></section>
+    <section id="connect"><h2><em>08</em>Connecting and trading</h2>
+      <p><b>Connect</b> shares one address with mrkts: your Hyperliquid account. Pick a browser wallet (any wallet that announces itself to the page, such as MetaMask, Rabby or Phantom), or paste any address to just look. The address is kept in your browser so the terminal opens on your positions; Disconnect forgets it.</p>
+      <p><b>Trading</b> works the way Hyperliquid's own API wallets do:</p>
+      <ul><li><b>Enable trading</b> makes a new trading key in your browser and asks your wallet to sign one approval on Hyperliquid, named <code>mrkts</code>. That is the only thing your wallet ever signs for mrkts.</li>
+        <li>The key can place and cancel orders and change leverage on your account. Hyperliquid never lets an API wallet move or withdraw funds.</li>
+        <li>Each order is shown to you first: side, size, price, worst fill price for a market order, leverage and value. Confirm sends it, signed in your browser, straight to Hyperliquid's exchange. Nothing passes through mrkts' servers.</li>
+        <li>Market orders are sent as immediate-or-cancel orders with a worst price taken from the live book, at most 5% from the mid. Limit orders rest on the book; <b>Post only</b> cancels instead of taking liquidity; <b>Reduce only</b> can only shrink a position.</li>
+        <li>Your positions get a <b>Close</b> button and your open orders a <b>Cancel</b> button, both through the same key.</li>
+        <li><b>Turn off trading here</b> deletes the key from this browser. You can also see and remove it on Hyperliquid under API wallets.</li></ul>
+      <p>You need USDC on Hyperliquid to trade, and HIP-3 venues can need margin on that venue. If Hyperliquid rejects an order, mrkts shows its exact reason. If anything claiming to be mrkts ever asks your wallet to send funds or approve a token, it isn't this site.</p></section>
 
     <section id="traders"><h2><em>09</em>Traders and the leaderboard</h2>
       <p>Every account on Hyperliquid is public. mrkts reads Hyperliquid's own leaderboard every 5 minutes, keeps accounts worth $10K or more, and ranks them by profit over 24 hours, 7 days, 30 days or all time on the <a class="ln" href="/traders">traders page</a>. Open any of them to see their live positions.</p>
@@ -206,7 +210,8 @@
     <section id="road"><h2><em>14</em>Roadmap</h2>
       <div class="road">
         <div class="rd"><span class="pill"><i class="dot up"></i>Live now</span><div><b>The terminal</b><p>Every perp on Hyperliquid and its HIP-3 venues, chart, book, depth, trades, the order ticket, funding history, market info, movers and any trader's positions.</p></div></div>
-        <div class="rd"><span class="pill"><i class="dot up"></i>Live now</span><div><b>Markets, traders, funding, calculator, connect</b><p>Every market in one table, the leaderboard, funding both ways, the math before a trade, and a read-only connect.</p></div></div>
+        <div class="rd"><span class="pill"><i class="dot up"></i>Live now</span><div><b>Trading on Hyperliquid</b><p>Market, limit, post-only and reduce-only orders from the terminal on your own account, plus close and cancel, signed in your browser by a key that can never withdraw.</p></div></div>
+        <div class="rd"><span class="pill"><i class="dot up"></i>Live now</span><div><b>Markets, traders, funding, calculator</b><p>Every market in one table, the leaderboard, funding both ways and the math before a trade.</p></div></div>
         <div class="rd"><span class="pill"><i class="dot warm"></i>With the upgrade</span><div><b>Trade from Elysium</b><p>Orders from Elysium contracts in about 100 ms through a trade-only agent on your own Hyperliquid account.</p></div></div>
         <div class="rd"><span class="pill"><i class="dot warm"></i>With the upgrade</span><div><b>Copy a trader</b><p>Follow any public trader with your own amount and your own account, stop any time.</p></div></div>
         <div class="rd"><span class="pill">After that</span><div><b>Alerts and watchlists</b><p>Price, funding and position alerts for any market or trader.</p></div></div>
@@ -237,7 +242,7 @@
 
     <section id="faq"><h2><em>17</em>Questions</h2>
       <div class="faq2">
-        <details><summary>Can I trade on mrkts today?</summary><p>You can open any market, size a trade with the ticket and open it on Hyperliquid in one click, where you place it from your own account. Trading straight from Elysium contracts opens with Elysium's network upgrade.</p></details>
+        <details><summary>Can I trade on mrkts today?</summary><p>Yes. Connect a wallet, press Enable trading and sign one approval; after that every order is confirmed in the ticket and sent straight to your own Hyperliquid account. See <a class="ln" href="#connect">connecting and trading</a>.</p></details>
         <details><summary>Does Connect let mrkts move my funds?</summary><p>No. mrkts only reads your address to show your positions. It never asks your wallet to sign or send anything.</p></details>
         <details><summary>Why do stock markets trade on weekends?</summary><p>They are perps on Hyperliquid, not the stocks themselves, so they trade 24/7. Their prices follow the underlying stock when its exchange is open.</p></details>
         <details><summary>Why is a market missing?</summary><p>mrkts shows every market Hyperliquid reports with a live price. A market that's delisted, halted or has no price yet is left out until it trades.</p></details>
@@ -247,7 +252,7 @@
       <ul><li><a class="ln" href="https://app.hyperliquid.xyz" target="_blank" rel="noopener">Hyperliquid</a></li><li><a class="ln" href="https://elysium.kinetiq.xyz" target="_blank" rel="noopener">Elysium</a></li><li><a class="ln" href="https://x.com/Enter_Elysium" target="_blank" rel="noopener">Elysium on X</a></li><li><a class="ln" href="/app">The mrkts terminal</a> · <a class="ln" href="/explore">Overview</a> · <a class="ln" href="/markets">Markets</a> · <a class="ln" href="/funding">Funding</a> · <a class="ln" href="/traders">Traders</a> · <a class="ln" href="/calc">Calculator</a></li></ul></section>
   </article>
 </main>
-<script src="/assets/m.js?v=10"></script>
+<script src="/assets/m.js?v=11"></script>
 <script>
 (() => {
   const { $, $$, esc, usd } = M, S = $$('#doc section');
