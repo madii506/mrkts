@@ -7,13 +7,13 @@
 <title>mrkts</title>
 <meta name="description" content="Every market. Every hour. The 24/7 terminal for every market on Hyperliquid: crypto, stocks, indices and commodities, live. Launched on Elysium.">
 <meta name="theme-color" content="#070a12">
-<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png"><link rel="apple-touch-icon" href="/fav-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png?v=3"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png?v=3"><link rel="icon" href="/favicon.ico?v=3" sizes="any"><link rel="apple-touch-icon" href="/fav-180.png?v=3">
 <meta property="og:title" content="mrkts"><meta property="og:description" content="Every market. Every hour. Launched on Elysium.">
 <meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://mrkts.vercel.app/og.png">
 <link rel="preload" href="/fonts/Inter.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/assets/hero.webp" as="image">
-<link rel="stylesheet" href="/assets/m.css?v=7">
-<link rel="stylesheet" href="/assets/start.css?v=1">
+<link rel="stylesheet" href="/assets/m.css?v=8">
+<link rel="stylesheet" href="/assets/start.css?v=3">
 </head>
 <body data-page="start">
 <main class="st">
@@ -25,12 +25,13 @@
       <path class="mw" d="M79,8 V22 M79,66 V82" stroke="#45e6a0" stroke-width="4" stroke-linecap="round" pathLength="100"/>
     </svg>
     <h1 class="wm">mrkts</h1>
-    <a class="btn go" href="/app">Open the terminal <span class="ar">→</span></a>
-    <p class="tx">Every market. Every hour.<span id="stLine">The 24/7 terminal for every market on Hyperliquid · launched on Elysium</span></p>
+    <p class="slog">Every market. Every hour.</p>
+    <div class="bts"><a class="btn go" href="/app">Open terminal <span class="ar">→</span></a><button class="btn ghost go2" type="button" data-conn>Connect</button></div>
   </div>
-  <div class="tape" id="tape"><div class="run"></div></div>
+  <div class="lan" id="lan" aria-hidden="true"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
 </main>
-<script src="/assets/m.js?v=7"></script>
-<script src="/assets/start.js?v=1"></script>
+<script src="/assets/m.js?v=8"></script>
+<script src="/assets/start.js?v=3"></script>
 </body>
 </html>

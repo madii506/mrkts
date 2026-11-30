@@ -7,9 +7,9 @@
 <title>mrkts · Funding</title>
 <meta name="description" content="Funding rates across every Hyperliquid market, live: who pays whom every hour, annualized, for crypto, stocks, indices and commodities.">
 <meta name="theme-color" content="#070a12">
-<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png"><link rel="apple-touch-icon" href="/fav-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png?v=3"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png?v=3"><link rel="icon" href="/favicon.ico?v=3" sizes="any"><link rel="apple-touch-icon" href="/fav-180.png?v=3">
 <meta property="og:title" content="mrkts · Funding"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/assets/m.css?v=7">
+<link rel="stylesheet" href="/assets/m.css?v=8">
 <style>
 .fp { padding: 120px 0 80px; }
 .fx { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 40px; }
@@ -31,7 +31,7 @@
   <div class="card how"><div><b>Positive funding</b><p>Longs pay shorts each hour. Crowded longs make it climb.</p></div><div><b>Negative funding</b><p>Shorts pay longs. Crowded shorts push it below zero.</p></div><div><b>Annualized</b><p>The hourly rate × 24 × 365. It changes every hour, so treat it as a snapshot.</p></div></div>
   <div class="ft card"><table class="tbl"><thead><tr><th>Market</th><th class="r">Funding / hour</th><th class="r">Per year</th><th class="r hide-m">Open interest</th><th class="r hide-m">Price</th></tr></thead><tbody id="rows"><tr><td colspan="5" class="empty">Loading funding from Hyperliquid…</td></tr></tbody></table></div>
 </main>
-<script src="/assets/m.js?v=7"></script>
+<script src="/assets/m.js?v=8"></script>
 <script>
 (async function load() {
   const { $, esc, px, usd, cls } = M; let A;
@@ -39,7 +39,7 @@
   const yr = f => f * 24 * 365, S = A.slice().sort((a, b) => b.fund - a.fund), P = S.slice(0, 8), N = S.slice(-8).reverse(), mx = Math.max(...[...P, ...N].map(r => Math.abs(yr(r.fund)))) || 1;
   const row = (r, i) => `<div class="fr" data-c="${esc(r.coin)}" style="animation-delay:${i * 50}ms"><b>${esc(r.sym)}</b><div class="bb"><i style="width:${(Math.abs(yr(r.fund)) / mx * 100).toFixed(1)}%;background:${r.fund >= 0 ? 'var(--up)' : 'var(--dn)'};animation-delay:${200 + i * 60}ms"></i></div><span class="v ${cls(r.fund)}">${(yr(r.fund) * 100).toFixed(1)}%</span></div>`;
   $('#pos').innerHTML = P.map(row).join(''); $('#neg').innerHTML = N.map(row).join('');
-  $('#rows').innerHTML = S.map(r => `<tr data-c="${esc(r.coin)}"><td><b>${esc(r.sym)}</b> <span class="di" style="font-size:12px">${esc(r.cat)}</span></td><td class="r mono ${cls(r.fund)}">${(r.fund * 100).toFixed(4)}%</td><td class="r mono ${cls(r.fund)}">${(yr(r.fund) * 100).toFixed(1)}%</td><td class="r mono hide-m">${usd(r.oi)}</td><td class="r mono hide-m">${px(r.px)}</td></tr>`).join('');
+  $('#rows').innerHTML = S.map(r => `<tr data-c="${esc(r.coin)}"><td><span style="display:inline-flex;align-items:center;gap:9px">${M.logo(r.coin, r.sym, 'md')}<b>${esc(r.sym)}</b> <span class="di" style="font-size:12px">${esc(r.cat)}</span></span></td><td class="r mono ${cls(r.fund)}">${(r.fund * 100).toFixed(4)}%</td><td class="r mono ${cls(r.fund)}">${(yr(r.fund) * 100).toFixed(1)}%</td><td class="r mono hide-m">${usd(r.oi)}</td><td class="r mono hide-m">${px(r.px)}</td></tr>`).join('');
   document.addEventListener('click', e => { const t = e.target.closest('[data-c]'); if (t) location.href = '/app?m=' + encodeURIComponent(t.dataset.c); });
 })();
 </script>

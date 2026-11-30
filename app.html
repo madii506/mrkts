@@ -7,16 +7,16 @@
 <title>mrkts · Terminal</title>
 <meta name="description" content="Every perp on Hyperliquid in one terminal: crypto, stocks, indices, commodities, FX and pre-IPO markets. Live chart, order book, depth, trades, an order ticket, funding history and any trader's positions. Launched on Elysium.">
 <meta name="theme-color" content="#070a12">
-<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png"><link rel="apple-touch-icon" href="/fav-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png?v=3"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png?v=3"><link rel="icon" href="/favicon.ico?v=3" sizes="any"><link rel="apple-touch-icon" href="/fav-180.png?v=3">
 <meta property="og:title" content="mrkts · Terminal"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/assets/m.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=5">
+<link rel="stylesheet" href="/assets/m.css?v=8">
+<link rel="stylesheet" href="/assets/app.css?v=6">
 </head>
 <body data-page="app">
 <main class="tm">
   <!-- the market you're on -->
   <header class="th card">
-    <button class="mkb" id="mkb" aria-haspopup="dialog" title="All markets (/)"><span class="ic" id="hIc">—</span><span class="mkn"><b id="hName">Loading markets…</b><small class="mono" id="hSym">HYPERLIQUID</small></span><svg class="car" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 5.5 7 9l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="mkb" id="mkb" aria-haspopup="dialog" title="All markets (/)"><span class="ic lg" id="hIc">—</span><span class="mkn"><b id="hName">Loading markets…</b><small class="mono" id="hSym">HYPERLIQUID</small></span><svg class="car" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 5.5 7 9l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="fav" id="fav" aria-label="Add to favourites" title="Favourite (F)">☆</button>
     <div class="hp"><b class="mono" id="hPx">—</b><span class="mono" id="hCh">—</span><span class="pill hrs" id="hHrs" hidden><i class="dot"></i><span></span></span></div>
     <div class="hs" id="hs">
@@ -82,7 +82,7 @@
 
   <!-- positions, funding, market info, movers -->
   <section class="card bp">
-    <div class="tabs bpt" id="bpt"><button data-v="pos" class="on">Positions</button><button data-v="fund">Funding</button><button data-v="info">Market info</button><button data-v="mov">Movers</button></div>
+    <div class="tabs bpt" id="bpt"><button data-v="pos" class="on">Positions</button><button data-v="fund">Funding</button><button data-v="info">Market info</button><button data-v="mov">Movers</button><button data-v="ldr">Top traders</button></div>
     <div class="bpv" data-v="pos">
       <div class="lh"><small class="mu">Every account on Hyperliquid is public. Paste an address, or open the <a href="/traders">leaderboard</a>.</small>
         <form id="lf" class="lf"><input id="addr" placeholder="0x… trader address" spellcheck="false" autocomplete="off" aria-label="Trader address"><button class="btn" type="submit">Look up</button><button class="btn ghost" type="button" id="topT">This month's #1</button></form></div>
@@ -90,6 +90,7 @@
     </div>
     <div class="bpv" data-v="fund" hidden><div class="fst" id="fst"></div><div class="fwrap"><canvas id="fcv"></canvas></div><p class="fine2">Hyperliquid pays funding every hour. Positive means longs pay shorts. Last 7 days, hourly.</p></div>
     <div class="bpv" data-v="info" hidden><div class="mi" id="mi"></div></div>
+    <div class="bpv" data-v="ldr" hidden><div class="ldr" id="ldr"><div class="empty">Loading the leaderboard…</div></div></div>
     <div class="bpv" data-v="mov" hidden><div class="mvw"><div><h3 class="up">Up the most</h3><div id="mvU"></div></div><div><h3 class="dn">Down the most</h3><div id="mvD"></div></div></div></div>
   </section>
   <p class="disc">Prices, books, trades and funding are read live from Hyperliquid's public API in your browser, across every perp dex Hyperliquid lists. Trading happens on Hyperliquid from your own account; trading straight from Elysium contracts opens with Elysium's network upgrade. Perps are risky.</p>
@@ -103,7 +104,7 @@
     <div class="pkt"><table class="tbl"><thead><tr><th class="st"></th><th><button data-s="sym">Market</button></th><th class="r"><button data-s="px">Price</button></th><th class="r"><button data-s="ch">24h</button></th><th class="r"><button data-s="vol" class="on">Volume</button></th><th class="r hm"><button data-s="oi">Open interest</button></th><th class="r hm"><button data-s="fund">Funding / yr</button></th><th class="r hm"><button data-s="lev">Max lev.</button></th></tr></thead><tbody id="pr"></tbody></table></div>
   </div>
 </div>
-<script src="/assets/m.js?v=7"></script>
-<script src="/assets/app.js?v=5"></script>
+<script src="/assets/m.js?v=8"></script>
+<script src="/assets/app.js?v=6"></script>
 </body>
 </html>

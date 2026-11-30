@@ -7,9 +7,9 @@
 <title>mrkts · Calculator</title>
 <meta name="description" content="Position calculator for any Hyperliquid market at the live price: margin, liquidation price, fees, funding per day and what each move does to you.">
 <meta name="theme-color" content="#070a12">
-<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png"><link rel="apple-touch-icon" href="/fav-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png?v=3"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png?v=3"><link rel="icon" href="/favicon.ico?v=3" sizes="any"><link rel="apple-touch-icon" href="/fav-180.png?v=3">
 <meta property="og:title" content="mrkts · Calculator"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/assets/m.css?v=7">
+<link rel="stylesheet" href="/assets/m.css?v=8">
 <style>
 .cp { padding: 120px 0 80px; }
 .cg { display: grid; grid-template-columns: 420px 1fr; gap: 14px; margin-top: 40px; }
@@ -52,7 +52,7 @@ input[type=range] { width: 100%; accent-color: #45e6a0; height: 28px; }
   </div>
   <p class="fine">Estimates. The liquidation price assumes an isolated position and Hyperliquid's maintenance margin of half the initial margin at max leverage; cross margin, fees and funding move it. Perps are risky.</p>
 </main>
-<script src="/assets/m.js?v=7"></script>
+<script src="/assets/m.js?v=8"></script>
 <script>
 (async () => {
   const { $, $$, esc, px, usd, pct, cls, roll } = M; let A = [], side = 'long';
