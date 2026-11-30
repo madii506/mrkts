@@ -19,7 +19,7 @@
     $('#pq').placeholder = `Search ${ALL.length} markets: BTC, Nvidia, gold, OpenAI…`;
     const want = P.get('m'); select(want && BY.has(want) ? want : 'BTC');
     whose(); leaders();
-    movers(); mapDraw(); whales();
+    movers(); mapDraw(); whales(); trdSync();
   }
 
   // ---------- favourites ----------
@@ -43,7 +43,7 @@
     history.replaceState(null, '', '?m=' + encodeURIComponent(coin) + (P.get('a') ? '&a=' + P.get('a') : ''));
     const L = $('#tLv'); L.max = r.lev; if (+L.value > r.lev || !L.dataset.touched) L.value = Math.min(10, r.lev);
     $('#tPx').value = +r.px.toPrecision(6); BOOK = null; K = []; view.n = 0; view.end = 0; HOV.j = -1; TR = []; $('#trades').textContent = ''; $('#asks').textContent = ''; $('#bids').textContent = ''; FB.clear(); BUB = []; FM = 1; FC = 1; $('#flT').textContent = r.sym + ' · last 90 seconds';
-    draw(); loadCandles(); day(); bookNow(); tradesNow(true); ticket(); info(); if (BPV === 'fund') fundTab(); subBook(); subTrades(); subCandle(); subCtx(); subBbo();
+    draw(); loadCandles(); day(); bookNow(); tradesNow(true); ticket(); info(); if (BPV === 'fund') fundTab(); subBook(); subTrades(); subCandle(); subCtx(); subBbo(); acctLoad();
   }
   // for stocks and indices: is the exchange behind it open? This market is, either way.
   function hours(r) { const el = $('#hHrs'), k = M.venue(r); el.hidden = !k; if (!k) return; const S = M.session(k);
@@ -172,10 +172,10 @@
 
   // ---------- order ticket ----------
   let SIDE = 'long', OT = 'market';
-  function setSide(s) { SIDE = s; $$('#sd button').forEach(b => b.classList.toggle('on', b.dataset.s === s)); ticket(); }
-  function setLimit(v) { OT = 'limit'; $$('#ot button').forEach(b => b.classList.toggle('on', b.dataset.o === 'limit')); $('.lim').hidden = false; if (v) $('#tPx').value = v; ticket(); }
+  function setSide(s) { SIDE = s; $$('#sd button').forEach(b => b.classList.toggle('on', b.dataset.s === s)); const k = $('#tk'); k.classList.toggle('long', s === 'long'); k.classList.toggle('short', s === 'short'); ticket(); }
+  function setLimit(v) { OT = 'limit'; $$('#ot button').forEach(b => b.classList.toggle('on', b.dataset.o === 'limit')); $$('.tk .lim').forEach(x => x.hidden = false); if (v) $('#tPx').value = v; ticket(); }
   $('#sd').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSide(b.dataset.s); });
-  $('#ot').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; OT = b.dataset.o; $$('#ot button').forEach(x => x.classList.toggle('on', x === b)); $('.lim').hidden = OT !== 'limit'; ticket(); });
+  $('#ot').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; OT = b.dataset.o; $$('#ot button').forEach(x => x.classList.toggle('on', x === b)); $$('.tk .lim').forEach(x => x.hidden = OT !== 'limit'); ticket(); });
   $('#qs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#tSz').value = b.dataset.v; ticket(); });
   ['#tSz', '#tPx'].forEach(s => $(s).addEventListener('input', ticket));
   $('#tLv').addEventListener('input', e => { e.target.dataset.touched = 1; ticket(); });
@@ -186,14 +186,15 @@
       deep = got < need * .999999; fp = got ? cost / got : mid; imp = (fp - mid) / mid * (SIDE === 'long' ? 1 : -1); }
     if (OT === 'limit') fp = +$('#tPx').value || mid;
     const mmr = .5 / r.lev, liq = SIDE === 'long' ? fp * (1 - (1 / L - mmr)) : fp * (1 + (1 / L - mmr)), rate = OT === 'market' ? .00045 : .00015, fundH = S * r.fund * (SIDE === 'long' ? -1 : 1);
-    roll($('#oQty'), S && fp ? (S / fp).toLocaleString('en-US', { maximumFractionDigits: Math.min(6, r.szDec != null ? r.szDec : 4) }) + ' ' + r.sym : '—');
+    const q = S && fp ? szWire(S / fp, r.szDec != null ? r.szDec : 4) : null; roll($('#oQty'), q ? (+q).toLocaleString('en-US', { maximumFractionDigits: 8 }) + ' ' + r.sym : S && fp ? 'below one step' : '—');
     $('#oFillL').textContent = OT === 'market' ? 'Est. fill price' : 'Limit price'; roll($('#oFill'), px(fp));
     $('#oSlip').textContent = OT !== 'market' ? 'none, it rests on the book' : deep ? 'beyond the top 20 levels' : (imp * 100).toFixed(3) + '%';
     roll($('#oMg'), usd2(S / L)); roll($('#oLiq'), L <= 1 && SIDE === 'long' ? 'none at 1×' : px(liq));
     $('#oFee').textContent = usd2(S * rate) + ' · ' + (rate * 100).toFixed(3) + '%';
     const of = $('#oFund'); of.textContent = (fundH >= 0 ? '+' : '−') + usd2(Math.abs(fundH)) + (fundH >= 0 ? ' to you' : ' you pay'); of.className = 'mono ' + cls(fundH);
-    const go = $('#tGo'); go.href = 'https://app.hyperliquid.xyz/trade/' + encodeURIComponent(r.coin); go.innerHTML = `${SIDE === 'long' ? 'Long' : 'Short'} ${esc(r.sym)} on Hyperliquid <span class="ar">↗</span>`; go.classList.toggle('short', SIDE === 'short');
-    $('.tkn').textContent = 'You place the order on Hyperliquid, from your own account. Estimates use the live order book and the base fee tier' + (r.dex ? '; HIP-3 markets can charge more.' : '.'); }
+    $('#tHl').href = 'https://app.hyperliquid.xyz/trade/' + encodeURIComponent(r.coin); cta();
+    $('.tkn').textContent = (TRD.ok ? 'Orders are signed in this browser by your mrkts trading key and go straight to Hyperliquid. ' : 'Trade from your own Hyperliquid account: your wallet approves a trading key once, which can place and cancel orders but never withdraw. ')
+      + 'Estimates use the live order book and the base fee tier' + (r.dex ? '; HIP-3 markets can charge more.' : '.'); }
 
   // ---------- bottom panel: positions, funding, market info, movers ----------
   let BPV = 'pos';
@@ -223,19 +224,21 @@
     a = (a || '').trim().toLowerCase();
     if (!/^0x[0-9a-f]{40}$/.test(a)) { $('#lout').innerHTML = '<div class="empty">That isn\'t a Hyperliquid address. It starts with 0x and has 40 characters after it.</div>'; return; }
     store.set('mrkts:addr', a); $('#lout').innerHTML = '<div class="empty">Reading positions from Hyperliquid…</div>';
-    try { const { value, pos } = pre || await M.account(a); const mk = c => (BY.get(c) || {}).px, up = pos.reduce((s, p) => s + +p.unrealizedPnl, 0);
+    try { const { value, pos } = pre || await M.account(a); const mk = c => (BY.get(c) || {}).px, up = pos.reduce((s, p) => s + +p.unrealizedPnl, 0), mine = TRD.ok && a === TRD.addr;
       $('#lout').innerHTML = (note ? `<p class="pnote">${note}</p>` : '') + `<div class="acct"><span>Account <b>${short(a)}</b></span><span>Perp account <b>${usd(value)}</b></span><span>Open positions <b>${pos.length}</b></span><span>Unrealized <b class="${cls(up)}">${usd(up, true)}</b></span><a class="vfy" href="https://app.hyperliquid.xyz/explorer/address/${a}" target="_blank" rel="noopener">Verify on Hyperliquid ↗</a></div>` +
-        (pos.length ? `<table class="tbl"><thead><tr><th>Market</th><th>Side</th><th class="r">Size</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">Value</th><th class="r">Unrealized</th><th class="r">Leverage</th><th class="r">Liq.</th></tr></thead><tbody>${pos.map(p => { const s = +p.szi;
-          return `<tr><td><a class="pmk" href="?m=${encodeURIComponent(p.coin)}" data-go="${esc(p.coin)}">${M.logo(p.coin, p.coin, 'sm')}${esc(p.coin.includes(':') ? p.coin.split(':')[1] + ' · ' + p.coin.split(':')[0] : p.coin)}</a></td><td class="${s > 0 ? 'up' : 'dn'}">${s > 0 ? 'Long' : 'Short'}</td><td class="r mono">${Math.abs(s).toLocaleString('en-US', { maximumFractionDigits: 4 })}</td><td class="r mono">${px(+p.entryPx)}</td><td class="r mono">${px(mk(p.coin))}</td><td class="r mono">${usd(+p.positionValue)}</td><td class="r mono ${cls(+p.unrealizedPnl)}">${usd(+p.unrealizedPnl, true)}</td><td class="r mono">${p.leverage ? p.leverage.value + '× ' + p.leverage.type : '—'}</td><td class="r mono">${p.liquidationPx ? px(+p.liquidationPx) : '—'}</td></tr>`; }).join('')}</tbody></table>`
-          : '<div class="empty">No open positions right now.</div>');
+        (pos.length ? `<table class="tbl"><thead><tr><th>Market</th><th>Side</th><th class="r">Size</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">Value</th><th class="r">Unrealized</th><th class="r">Leverage</th><th class="r">Liq.</th>${mine ? '<th></th>' : ''}</tr></thead><tbody>${pos.map(p => { const s = +p.szi;
+          return `<tr><td><a class="pmk" href="?m=${encodeURIComponent(p.coin)}" data-go="${esc(p.coin)}">${M.logo(p.coin, p.coin, 'sm')}${esc(p.coin.includes(':') ? p.coin.split(':')[1] + ' · ' + p.coin.split(':')[0] : p.coin)}</a></td><td class="${s > 0 ? 'up' : 'dn'}">${s > 0 ? 'Long' : 'Short'}</td><td class="r mono">${Math.abs(s).toLocaleString('en-US', { maximumFractionDigits: 4 })}</td><td class="r mono">${px(+p.entryPx)}</td><td class="r mono">${px(mk(p.coin))}</td><td class="r mono">${usd(+p.positionValue)}</td><td class="r mono ${cls(+p.unrealizedPnl)}">${usd(+p.unrealizedPnl, true)}</td><td class="r mono">${p.leverage ? p.leverage.value + '× ' + p.leverage.type : '—'}</td><td class="r mono">${p.liquidationPx ? px(+p.liquidationPx) : '—'}</td>${mine ? `<td class="r"><button class="btn ghost xs cls" type="button" data-c="${esc(p.coin)}" data-z="${esc(p.szi)}">Close</button></td>` : ''}</tr>`; }).join('')}</tbody></table>`
+          : '<div class="empty">No open positions right now.</div>') + (a === TRD.addr ? '<div class="oo" id="oo"></div>' : '');
+      if (a === TRD.addr) openOrders();
     } catch (e) { $('#lout').innerHTML = '<div class="empty">Couldn\'t read that account just now. Try again in a moment.</div>'; }
   }
   $('#lf').addEventListener('submit', e => { e.preventDefault(); lookup($('#addr').value); });
-  $('#lout').addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (a && BY.has(a.dataset.go)) { e.preventDefault(); select(a.dataset.go); scrollTo({ top: 0, behavior: 'smooth' }); } });
+  $('#lout').addEventListener('click', e => { const c = e.target.closest('.cls'); if (c) return closeAsk(c); const x = e.target.closest('.ccl'); if (x) return cancelOrd(x);
+    const a = e.target.closest('[data-go]'); if (a && BY.has(a.dataset.go)) { e.preventDefault(); select(a.dataset.go); scrollTo({ top: 0, behavior: 'smooth' }); } });
   // whose positions to show: a link's ?a=, then a connected wallet, then this month's #1 trader, so the panel is never empty
   function whose() { const q = P.get('a'), c = M.conn.get(); $('#bpt [data-v="pos"]').textContent = c && !q ? 'Your positions' : 'Positions';
     if (q) { $('#addr').value = q; lookup(q); } else if (c) { $('#addr').value = c; lookup(c, 'Your connected wallet.'); } else topOne(true); }
-  addEventListener('mrkts:conn', whose);
+  addEventListener('mrkts:conn', () => { whose(); trdSync(); });
   async function topOne(auto) { $('#lout').innerHTML = '<div class="empty">Finding this month\'s top traders…</div>';
     try { const d = await M.top(), T = (d.top && d.top.month || []).slice(0, 8); if (!T.length) throw 0;
       // the highest-ranked trader this month who has positions open right now, so the panel always shows a live book
@@ -371,6 +374,112 @@
   // one clock for everything that moves continuously
   let LT = 0; (function loop(t) { requestAnimationFrame(loop); if (document.hidden || t - LT < 33) return; LT = t; flowDraw(t); if (!M.RM) bubbles(t); })(performance.now());
 
+  // ---------- trading on Hyperliquid, from this terminal ----------
+  // Your wallet approves a trading key once (one of Hyperliquid's API wallets, named "mrkts"). The key is made in this
+  // browser and stays in it: it can place and cancel orders on your account, and Hyperliquid never lets it move or withdraw
+  // funds. Orders are signed here and go straight to Hyperliquid's exchange API; nothing passes through mrkts' servers.
+  const EXCH = 'https://api.hyperliquid.xyz/exchange', AGENT = 'mrkts';
+  const TRD = { addr: null, key: null, ok: false, busy: false, aad: null, pos: null, wd: null, lastN: 0, prov: null };
+  const wireS = x => { const t = (+x).toFixed(8).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''); return t === '-0' ? '0' : t; };
+  function pxWire(p, szDec, dir) { if (!(p > 0)) return null; const mag = Math.floor(Math.log10(p)); let dec = Math.min(Math.max(0, 6 - szDec), 4 - mag); if (dec < 0) dec = 0;
+    const f = 10 ** dec, n = p * f; return wireS((dir > 0 ? Math.ceil(n - 1e-7) : dir < 0 ? Math.floor(n + 1e-7) : Math.round(n)) / f); }
+  function szWire(sz, szDec) { const f = 10 ** szDec, v = Math.floor(sz * f + 1e-7) / f; return v > 0 ? wireS(v) : null; }
+  const kget = a => { try { const v = JSON.parse(localStorage.getItem('mrkts:agent:' + a)); return v && v.pk && v.a ? v : null; } catch (e) { return null; } };
+  const kset = (a, v) => { try { v ? localStorage.setItem('mrkts:agent:' + a, JSON.stringify(v)) : localStorage.removeItem('mrkts:agent:' + a); } catch (e) { } };
+  const nonce = () => (TRD.lastN = Math.max(Date.now(), TRD.lastN + 1));
+  async function post(action, signature, n) { const r = await fetch(EXCH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, nonce: n, signature, vaultAddress: null }) });
+    let j = null; try { j = await r.json(); } catch (e) { } if (!j) throw new Error('Hyperliquid answered ' + r.status + '.'); return j; }
+  const errOf = j => typeof (j && j.response) === 'string' ? j.response : 'Hyperliquid rejected the request.';
+  async function l1(action) { if (!TRD.key || typeof HLX === 'undefined') throw new Error('Trading isn\'t on in this browser yet.'); const n = nonce(), j = await post(action, HLX.signL1(TRD.key.pk, action, n, true), n);
+    if (j.status !== 'ok') throw new Error(errOf(j)); return j.response; }
+  // is this browser's key still approved for the connected account?
+  async function trdSync() { const a = M.conn.get(), p = M.provider(); TRD.addr = a; TRD.prov = p; TRD.key = a ? kget(a) : null; TRD.ok = false;
+    if (p && !p.__mrkts) { p.__mrkts = 1; try { p.on && p.on('accountsChanged', acc => { const x = (acc && acc[0] || '').toLowerCase(); if (x && x !== M.conn.get()) M.setConn(x, M.conn.wallet(), localStorage.getItem('mrkts:wrdns')); }); } catch (e) { } }
+    if (a && TRD.key) { try { const L = await M.info({ type: 'extraAgents', user: a }); TRD.ok = Array.isArray(L) ? L.some(x => (x.address || '').toLowerCase() === TRD.key.a.toLowerCase()) : true; } catch (e) { TRD.ok = true; } }
+    $('#tOff').hidden = !TRD.key; ticket(); acctLoad(); }
+  // what you hold and can trade in the market you're on
+  async function acctLoad() { const a = TRD.addr, r = R; if (!a || !r) { TRD.aad = TRD.pos = TRD.wd = null; return paintAcct(); } const coin = r.coin;
+    try { const [d, st] = await Promise.all([M.info({ type: 'activeAssetData', user: a, coin }).catch(() => null), M.info(r.dex ? { type: 'clearinghouseState', user: a, dex: r.dex } : { type: 'clearinghouseState', user: a }).catch(() => null)]);
+      if (a !== TRD.addr || !R || R.coin !== coin) return; TRD.aad = d; TRD.wd = st ? +st.withdrawable : null;
+      const p = st && (st.assetPositions || []).map(x => x.position).find(x => x.coin === coin && +x.szi); TRD.pos = p || null; } catch (e) { }
+    paintAcct(); }
+  function paintAcct() { const el = $('#tAcct'); if (!TRD.addr) { el.hidden = true; return; } el.hidden = false; const d = TRD.aad, p = TRD.pos, s = p ? +p.szi : 0;
+    const was = el.dataset.k, k = TRD.addr + (R ? R.coin : ''); el.dataset.k = k;
+    el.innerHTML = `<div><span>Available${R && R.dex ? ' on ' + esc(R.dexName) : ''}</span><b class="mono" data-v="${TRD.wd != null ? TRD.wd : ''}">${TRD.wd != null ? usd2(TRD.wd) : '—'}</b></div>`
+      + `<div><span>Position</span><b class="mono ${p ? (s > 0 ? 'up' : 'dn') : ''}">${p ? (s > 0 ? 'Long ' : 'Short ') + Math.abs(s).toLocaleString('en-US', { maximumFractionDigits: 6 }) : 'None'}</b></div>`
+      + `<div><span>Your leverage</span><b class="mono">${d && d.leverage ? d.leverage.value + '× ' + d.leverage.type : '—'}</b></div>`
+      + `<div><span>Trading</span><b class="${TRD.ok ? 'up' : 'mu'}">${TRD.ok ? '<i class="tdot"></i>On' : M.provider() ? 'Off' : 'Needs a wallet'}</b></div>`;
+    if (was !== k && TRD.wd != null && !M.RM) M.countTo($('#tAcct b[data-v]'), TRD.wd, usd2, 900); }
+  function cta() { const b = $('#tGo'), r = R; if (!b || !r) return; let k, t;
+    if (!M.conn.get()) { k = 'conn'; t = 'Connect wallet to trade'; } else if (!M.provider()) { k = 'conn'; t = 'Connect a wallet to trade'; } else if (!TRD.ok) { k = 'enable'; t = 'Enable trading'; }
+    else { k = 'order'; t = `${SIDE === 'long' ? 'Long' : 'Short'} ${esc(r.sym)}${OT === 'limit' ? ' · limit' : ''}`; }
+    if (b.dataset.k !== k || b.dataset.t !== t) { b.dataset.k = k; b.dataset.t = t; b.innerHTML = `<span>${t}</span>`; }
+    b.classList.toggle('short', k === 'order' && SIDE === 'short'); b.classList.toggle('busy', TRD.busy); b.disabled = TRD.busy; }
+  $('#tGo').addEventListener('click', e => { const b = e.currentTarget, k = b.dataset.k; ripple(b, e); if (k === 'conn') return M.cxOpen(); if (k === 'enable') return enable(); if (k === 'order') return ask(); });
+  $('#tOff').addEventListener('click', () => { if (!TRD.addr) return; kset(TRD.addr, null); toast('Trading is off in this browser. The key is deleted here; approve again any time.', 'info'); trdSync(); });
+  // one signature from your wallet approves the key; mrkts checks it's really your address before sending it
+  async function enable() { const prov = M.provider(); if (!prov || TRD.busy) return; TRD.busy = true; cta(); const t0 = toast('Check your wallet: approve mrkts\' trading key on Hyperliquid.', 'info', 0);
+    try { const acc = await prov.request({ method: 'eth_requestAccounts' }), a = (acc && acc[0] || '').toLowerCase(); if (!/^0x[0-9a-f]{40}$/.test(a)) throw new Error('Your wallet didn\'t share an account.');
+      if (a !== TRD.addr) { M.setConn(a, M.conn.wallet(), localStorage.getItem('mrkts:wrdns')); TRD.addr = a; }
+      const chainId = parseInt(await prov.request({ method: 'eth_chainId' }), 16), pk = HLX.newKey(), agent = HLX.addressOf(pk), n = Date.now();
+      const msg = { hyperliquidChain: 'Mainnet', agentAddress: agent, agentName: AGENT, nonce: n }, raw = await prov.request({ method: 'eth_signTypedData_v4', params: [a, JSON.stringify(HLX.userTyped('HyperliquidTransaction:ApproveAgent', chainId, msg))] });
+      const sig = HLX.splitSig(raw); if (HLX.recover(HLX.userDigest('HyperliquidTransaction:ApproveAgent', chainId, msg), sig) !== a) throw new Error('That signature isn\'t from ' + short(a) + '. Switch your wallet to that account and try again.');
+      const j = await post({ type: 'approveAgent', signatureChainId: '0x' + chainId.toString(16), hyperliquidChain: 'Mainnet', agentAddress: agent, agentName: AGENT, nonce: n }, sig, n);
+      if (j.status !== 'ok') throw new Error(errOf(j));
+      kset(a, { pk, a: agent, t: n }); TRD.key = { pk, a: agent, t: n }; TRD.ok = true; $('#tOff').hidden = false; toast('Trading is on. Orders are signed in this browser and go straight to Hyperliquid.', 'ok');
+    } catch (x) { toast(x && x.code === 4001 ? 'Cancelled in your wallet.' : String((x && x.message) || 'Couldn\'t turn trading on.').slice(0, 240), 'err'); }
+    dismiss(t0); TRD.busy = false; ticket(); acctLoad(); }
+  // the order, worked out from the ticket and the live book
+  function plan() { const r = R; if (!r || r.ai == null) return { err: 'This market can\'t be traded from here yet.' };
+    const S = Math.max(0, +$('#tSz').value || 0), L = Math.max(1, Math.min(r.lev, Math.round(+$('#tLv').value || 1))), isBuy = SIDE === 'long', ro = $('#tRo').checked;
+    const lv = BOOK && BOOK.levels, bb = lv && lv[0][0] ? +lv[0][0].px : 0, ba = lv && lv[1][0] ? +lv[1][0].px : 0, mid = bb && ba ? (bb + ba) / 2 : r.px; let p, tif, slip = 0;
+    if (OT === 'market') { tif = 'Ioc'; const side = lv ? (isBuy ? lv[1] : lv[0]) : [], need = S / mid; let got = 0, worst = mid; for (const l of side) { got += +l.sz; worst = +l.px; if (got >= need) break; }
+      const lim = isBuy ? Math.max(worst, mid) * 1.008 : Math.min(worst, mid) * .992, ref = isBuy ? Math.min(lim, mid * 1.05) : Math.max(lim, mid * .95); slip = Math.abs(ref - mid) / mid; p = pxWire(ref, r.szDec, isBuy ? 1 : -1); }
+    else { tif = $('#tPo').checked ? 'Alo' : 'Gtc'; const lp = +$('#tPx').value; if (!(lp > 0)) return { err: 'Set a limit price.' }; p = pxWire(lp, r.szDec, 0); }
+    const at = OT === 'market' ? mid : +p, sz = szWire(S / at, r.szDec); if (!S) return { err: 'Set a size.' }; if (!sz) return { err: 'That size is below the smallest step for ' + r.sym + '.' };
+    const usdN = +sz * at; if (usdN < 10 && !ro) return { err: 'Hyperliquid\'s smallest order is $10.' };
+    return { r, isBuy, sz, p, tif, ro, lev: L, cross: !r.iso, slip, usd: usdN, a: r.ai }; }
+  let PEND = null;
+  function ask() { const o = plan(); if (o.err) { toast(o.err, 'err'); return; } PEND = o;
+    $('#tCfT').innerHTML = `${o.isBuy ? '<b class="up">Buy</b>' : '<b class="dn">Sell</b>'} <b>${o.sz} ${esc(o.r.sym)}</b> ${o.tif === 'Ioc' ? 'at market' : 'at ' + px(+o.p)}<small>${o.tif === 'Ioc' ? 'Fills now, at worst ' + px(+o.p) + ' (' + (o.slip * 100).toFixed(2) + '% from mid)' : o.tif === 'Alo' ? 'Post only: rests on the book or is cancelled' : 'Rests on the book until it fills or you cancel'} · about ${usd2(o.usd)} · ${o.lev}× ${o.cross ? 'cross' : 'isolated'}${o.ro ? ' · reduce only' : ''}</small>`;
+    $('#tAct').hidden = true; $('#tCf').hidden = false; $('#tCfY').focus(); }
+  $('#tCfN').addEventListener('click', () => { PEND = null; $('#tCf').hidden = true; $('#tAct').hidden = false; });
+  $('#tCfY').addEventListener('click', e => { const o = PEND; PEND = null; ripple(e.currentTarget, e); $('#tCf').hidden = true; $('#tAct').hidden = false; if (o) place(o); });
+  async function place(o) { if (TRD.busy) return; TRD.busy = true; cta(); const t0 = toast(`Sending: ${o.isBuy ? 'buy' : 'sell'} ${o.sz} ${o.r.sym}…`, 'info', 0);
+    try { const cur = TRD.aad && TRD.aad.leverage, hold = TRD.pos && +TRD.pos.szi, cross = hold && cur ? cur.type === 'cross' : o.cross;
+      if (!o.ro && (!cur || +cur.value !== o.lev || (cur.type === 'cross') !== cross)) await l1({ type: 'updateLeverage', asset: o.a, isCross: cross, leverage: o.lev });
+      const res = await l1({ type: 'order', orders: [{ a: o.a, b: o.isBuy, p: o.p, s: o.sz, r: o.ro, t: { limit: { tif: o.tif } } }], grouping: 'na' }), st = res && res.data && res.data.statuses && res.data.statuses[0];
+      if (st && st.filled) { toast(`Filled: ${o.isBuy ? 'bought' : 'sold'} ${st.filled.totalSz} ${o.r.sym} at ${px(+st.filled.avgPx)}`, 'ok'); burst(o.isBuy); }
+      else if (st && st.resting) toast(`On the book: ${o.isBuy ? 'buy' : 'sell'} ${o.sz} ${o.r.sym} at ${px(+o.p)}`, 'ok');
+      else if (st && st.error) toast(st.error, 'err'); else toast('Hyperliquid took the order.', 'ok');
+    } catch (x) { toast(String((x && x.message) || 'The order didn\'t go through.').slice(0, 240), 'err'); }
+    dismiss(t0); TRD.busy = false; cta(); setTimeout(() => { acctLoad(); if (BPV === 'pos' && TRD.addr && $('#addr').value.toLowerCase() === TRD.addr) lookup(TRD.addr); }, 700); }
+  // close a whole position at market (reduce only), after a second tap to confirm
+  async function closeAsk(b) { if (!TRD.ok || TRD.busy) return; if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Tap to close'; setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.textContent = 'Close'; } }, 3500); return; }
+    const r = BY.get(b.dataset.c), szi = +b.dataset.z; if (!r || r.ai == null || !szi) return toast('This position can\'t be closed from here; use Hyperliquid.', 'err');
+    const isBuy = szi < 0, mid = r.px, o = { r, isBuy, sz: wireS(Math.abs(szi)), p: pxWire(isBuy ? mid * 1.04 : mid * .96, r.szDec, isBuy ? 1 : -1), tif: 'Ioc', ro: true, lev: 1, cross: !r.iso, a: r.ai };
+    b.disabled = true; b.textContent = 'Closing…'; await place(o); }
+  async function openOrders() { const el = $('#oo'), a = TRD.addr; if (!el || !a) return;
+    try { const all = (await Promise.all(M.live().map(dex => M.info(dex ? { type: 'frontendOpenOrders', user: a, dex } : { type: 'frontendOpenOrders', user: a }).catch(() => [])))).flat();
+      if (!$('#oo')) return; if (!all.length) { el.innerHTML = '<h4>Open orders</h4><div class="empty">No open orders.</div>'; return; }
+      el.innerHTML = `<h4>Open orders</h4><table class="tbl"><thead><tr><th>Market</th><th>Side</th><th class="r">Price</th><th class="r">Size</th><th class="r">Type</th><th class="r">Placed</th>${TRD.ok ? '<th></th>' : ''}</tr></thead><tbody>${all.map(o => `<tr><td>${M.logo(o.coin, o.coin, 'sm')} <b>${esc(o.coin.replace(/^.*:/, ''))}</b></td><td class="${o.side === 'B' ? 'up' : 'dn'}">${o.side === 'B' ? 'Buy' : 'Sell'}${o.reduceOnly ? ' · reduce' : ''}</td><td class="r mono">${px(+o.limitPx)}</td><td class="r mono">${esc(o.sz)}</td><td class="r mono">${esc(o.orderType || 'Limit')}</td><td class="r mono mu">${new Date(o.timestamp).toISOString().slice(5, 16).replace('T', ' ')}</td>${TRD.ok ? `<td class="r"><button class="btn ghost xs ccl" type="button" data-c="${esc(o.coin)}" data-o="${o.oid}">Cancel</button></td>` : ''}</tr>`).join('')}</tbody></table>`;
+    } catch (e) { el.innerHTML = ''; } }
+  async function cancelOrd(b) { if (!TRD.ok || TRD.busy) return; const r = BY.get(b.dataset.c); if (!r || r.ai == null) return; b.disabled = true; b.textContent = 'Cancelling…';
+    try { const res = await l1({ type: 'cancel', cancels: [{ a: r.ai, o: +b.dataset.o }] }), st = res && res.data && res.data.statuses && res.data.statuses[0]; if (st && st.error) throw new Error(st.error); toast('Order cancelled.', 'ok'); b.closest('tr').classList.add('gone'); setTimeout(openOrders, 500); }
+    catch (x) { toast(String(x.message || x).slice(0, 200), 'err'); b.disabled = false; b.textContent = 'Cancel'; } }
+  // ---------- small motion: toasts, ripples, a burst on a fill ----------
+  function toast(msg, kind = 'info', ms = 6500) { const box = $('#toasts'), t = document.createElement('div'); t.className = 'toast ' + kind; t.innerHTML = `<i></i><span>${esc(msg)}</span>${ms ? `<b style="animation-duration:${ms}ms"></b>` : ''}`;
+    box.append(t); requestAnimationFrame(() => t.classList.add('in')); if (ms) setTimeout(() => dismiss(t), ms); t.addEventListener('click', () => dismiss(t)); while (box.children.length > 4) box.firstChild.remove(); return t; }
+  function dismiss(t) { if (!t || !t.isConnected) return; t.classList.remove('in'); t.classList.add('out'); setTimeout(() => t.remove(), 320); }
+  function ripple(b, e) { if (M.RM || !b) return; const r = b.getBoundingClientRect(), d = document.createElement('i'); d.className = 'rip'; d.style.left = ((e && e.clientX ? e.clientX : r.left + r.width / 2) - r.left) + 'px'; d.style.top = ((e && e.clientY ? e.clientY : r.top + r.height / 2) - r.top) + 'px'; b.append(d); setTimeout(() => d.remove(), 700); }
+  function burst(up) { if (M.RM) return; const k = $('#tk'); k.classList.remove('fill-up', 'fill-dn'); void k.offsetWidth; k.classList.add(up ? 'fill-up' : 'fill-dn'); }
+  // tabs and segmented controls: a pill slides to the one you pick
+  function slider(box) { if (!box || box.__sl) return; box.__sl = 1; const pill = document.createElement('i'); pill.className = 'slp'; box.prepend(pill); box.classList.add('sl');
+    const put = (instant) => { const b = box.querySelector('button.on'); if (!b || !b.offsetWidth) { pill.style.opacity = 0; return; } pill.style.opacity = 1; if (instant) pill.style.transition = 'none';
+      pill.style.width = b.offsetWidth + 'px'; pill.style.height = b.offsetHeight + 'px'; pill.style.transform = `translate(${b.offsetLeft}px,${b.offsetTop}px)`; if (instant) { void pill.offsetWidth; pill.style.transition = ''; } };
+    new MutationObserver(() => put(false)).observe(box, { subtree: true, attributes: true, attributeFilter: ['class'] }); addEventListener('resize', () => put(true)); requestAnimationFrame(() => put(true)); setTimeout(() => put(true), 400); }
+  ['#iv', '#ct', '#bt', '#ot', '#bpt', '#mapC'].forEach(q => slider($(q)));
+
   // ---------- live ----------
   // The market you're on streams over Hyperliquid's websocket: its book, its trades, its candles and its stats, as they
   // happen, and every market's price streams too. Each stream falls back to polling while the socket is down or quiet.
@@ -392,7 +501,8 @@
   function flushMids() { mqT = 0; const q = MQ; MQ = {}; for (const r of ALL) { if (r === R || q[r.coin] == null) continue; price(r, +q[r.coin]); } }
   function price(r, v) { if (!(v > 0) || v === r.px) return; const dir = v - r.px; r.px = v; r.ch = r.prev ? (v - r.prev) / r.prev : r.ch;
     $$(`[data-p="${CSS.escape(r.coin)}"]`).forEach(el => { roll(el, px(v)); if (el.closest('.strip')) flash(el, dir); }); mapTick(r); $$(`[data-ch="${CSS.escape(r.coin)}"]`).forEach(el => { el.textContent = pct(r.ch); el.className = cls(r.ch); });
-    if (r.coin === SEL) { roll($('#hPx'), px(v)); flash($('#hPx'), dir); const c = $('#hCh'); c.textContent = pct(r.ch); c.className = 'mono ' + cls(r.ch); const k = K[K.length - 1]; if (k && quiet(SK, 5000)) { k.c = v; k.h = Math.max(k.h, v); k.l = Math.min(k.l, v); if (!AN) draw(); } } }
+    if (r.coin === SEL) { roll($('#hPx'), px(v)); flash($('#hPx'), dir); tick(dir); const c = $('#hCh'); c.textContent = pct(r.ch); c.className = 'mono ' + cls(r.ch); const k = K[K.length - 1]; if (k && quiet(SK, 5000)) { k.c = v; k.h = Math.max(k.h, v); k.l = Math.min(k.l, v); if (!AN) draw(); } } }
+  function tick(dir) { const a = $('#hDir'); if (!a || !dir) return; a.className = 'hdir ' + (dir > 0 ? 'up' : 'dn'); a.textContent = dir > 0 ? '▲' : '▼'; if (!M.RM) a.animate([{ transform: `translateY(${dir > 0 ? 6 : -6}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'ease-out' }); }
   async function poll() { let mid; try { mid = await M.mids(); } catch (e) { return; } onMids(mid); }
   async function ctx() { if (!R) return; const dex = R.dex; try { const [meta, c] = await M.info(dex ? { type: 'metaAndAssetCtxs', dex } : { type: 'metaAndAssetCtxs' });
     meta.universe.forEach((u, i) => { const r = BY.get(u.name), x = c[i]; if (!r || !x) return; const mk = +x.markPx || r.mark; r.mark = mk; r.oracle = +x.oraclePx || r.oracle; r.fund = +x.funding || 0; r.oi = (+x.openInterest || 0) * mk; r.vol = +x.dayNtlVlm || r.vol; r.prev = +x.prevDayPx || r.prev; });

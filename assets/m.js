@@ -29,11 +29,11 @@ const M = (() => {
     '10Y': 'US 10-year yield', '30Y': 'US 30-year yield', '2Y': 'US 2-year yield', JPY: 'Japanese yen', EUR: 'Euro', GBP: 'British pound' };
   const cat = (dex, sym) => dex === '' ? 'Crypto' : IDX.has(sym) ? 'Indices' : CMD.has(sym) ? 'Commodities' : FX.has(sym) ? 'FX' : 'Stocks';
 
-  let MK = null, MKt = 0, DEXES = null;
+  let MK = null, MKt = 0, DEXES = null, DEXI = null;
   function markets() { if (MK && Date.now() - MKt < 5000) return MK; MKt = Date.now(); MK = loadMarkets().catch(e => { MK = null; throw e; }); return MK; }
   async function dexes() {
     if (DEXES) return DEXES;
-    try { const d = await info({ type: 'perpDexs' }); if (Array.isArray(d)) return (DEXES = d.map(x => x && x.name ? x.name : '').filter((v, i, a) => a.indexOf(v) === i)); } catch (e) { }
+    try { const d = await info({ type: 'perpDexs' }); if (Array.isArray(d)) { DEXI = {}; d.forEach((x, i) => { const n = x && x.name ? x.name : ''; if (!(n in DEXI)) DEXI[n] = i; }); return (DEXES = Object.keys(DEXI)); } } catch (e) { }
     return (DEXES = ['', 'xyz']);
   }
   const DEXNAME = { '': 'Hyperliquid', xyz: 'XYZ', para: 'Paragon', io: 'EntropyIO', mkts: 'Markets by Kinetiq', km: 'Markets by Kinetiq', flx: 'Felix', vntl: 'Ventuals', hyna: 'HyENA', abcd: 'ABCDEx', cash: 'dreamcash' };
@@ -48,7 +48,8 @@ const M = (() => {
         const c = ctx[i]; if (!c || u.isDelisted) return;
         const px = +c.markPx, prev = +c.prevDayPx; if (!(px > 0)) return;
         const sym = u.name.includes(':') ? u.name.split(':')[1] : u.name;
-        rows.push({ coin: u.name, sym, dex, dexName: DEXNAME[dex] || dex.toUpperCase(), name: NAMES[sym] || sym, cat: cat(dex, sym), px, prev, ch: prev ? (px - prev) / prev : 0,
+        const ai = dex === '' ? i : DEXI && DEXI[dex] > 0 ? 100000 + DEXI[dex] * 10000 + i : null;
+        rows.push({ coin: u.name, sym, dex, ai, dexName: DEXNAME[dex] || dex.toUpperCase(), name: NAMES[sym] || sym, cat: cat(dex, sym), px, prev, ch: prev ? (px - prev) / prev : 0,
           vol: +c.dayNtlVlm || 0, oi: (+c.openInterest || 0) * px, fund: +c.funding || 0, lev: u.maxLeverage, oracle: +c.oraclePx || 0, premium: +c.premium || 0, szDec: u.szDecimals, iso: !!u.onlyIsolated });
       }); }
     LIVE = [...new Set(rows.map(r => r.dex))];
@@ -184,15 +185,19 @@ const M = (() => {
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { } } };
   const isAddr = a => /^0x[0-9a-f]{40}$/.test(a || '');
   const conn = { get: () => { const a = ls.get('mrkts:conn'); return isAddr(a) ? a : null; }, wallet: () => ls.get('mrkts:wallet') || '' };
-  function setConn(a, w) { a = a ? a.toLowerCase() : null; ls.set('mrkts:conn', a); ls.set('mrkts:wallet', a ? (w || 'Address') : null); if (a) ls.set('mrkts:addr', JSON.stringify(a)); paintConn(); dispatchEvent(new CustomEvent('mrkts:conn', { detail: a })); }
+  function setConn(a, w, rdns) { a = a ? a.toLowerCase() : null; ls.set('mrkts:conn', a); ls.set('mrkts:wallet', a ? (w || 'Address') : null); ls.set('mrkts:wrdns', a && rdns ? rdns : null); if (a) ls.set('mrkts:addr', JSON.stringify(a)); paintConn(); dispatchEvent(new CustomEvent('mrkts:conn', { detail: a })); }
+  // the wallet behind the connected address (none when an address was pasted)
+  function provider() { const w = conn.wallet(), r = ls.get('mrkts:wrdns'); if (!conn.get() || !w || w === 'Address') return null;
+    for (const d of WAL.values()) if ((r && d.info.rdns === r) || d.info.name === w) return d.provider; return w === 'Browser wallet' ? window.ethereum || null : null; }
   function paintConn() { const a = conn.get(); $$('[data-conn]').forEach(b => { b.classList.toggle('on', !!a); b.innerHTML = a ? `<i class="cdot"></i>${short(a)}` : 'Connect'; b.setAttribute('aria-label', a ? 'Connected ' + a : 'Connect a wallet'); }); }
   function cxOpen() {
     let el = $('#cx'); if (!el) { el = document.createElement('div'); el.id = 'cx'; el.className = 'cx'; document.body.append(el); }
     const a = conn.get(), list = [...WAL.values()], fallback = !list.length && window.ethereum;
-    const ws = list.map(d => `<button class="cxb" data-w="${esc(d.info.uuid || d.info.name)}">${/^data:image\//.test(d.info.icon || '') ? `<img src="${esc(d.info.icon)}" alt="">` : '<i></i>'}<span>${esc(d.info.name)}</span><em>Connect</em></button>`).join('')
+    const icon = d => { const u = String(d.info.icon || '').trim(); return /^data:image\/(svg\+xml|png|jpeg|jpg|webp|gif)[;,]/i.test(u) ? `<img src="${esc(u)}" alt="" width="28" height="28">` : `<i>${esc((d.info.name || '?').slice(0, 1))}</i>`; };
+    const ws = list.map(d => `<button class="cxb" data-w="${esc(d.info.uuid || d.info.name)}">${icon(d)}<span>${esc(d.info.name)}<small>Detected</small></span><em>${conn.get() && conn.wallet() === d.info.name ? 'Connected' : 'Connect'}</em></button>`).join('')
       + (fallback ? '<button class="cxb" data-w="__eth"><i></i><span>Browser wallet</span><em>Connect</em></button>' : '');
     el.innerHTML = `<div class="cxp" role="dialog" aria-modal="true" aria-label="Connect"><button class="cxx" aria-label="Close">×</button>
-      <b class="cxt">${a ? 'Connected' : 'Connect'}</b><p class="cxs">mrkts reads your Hyperliquid account to show your positions and P&amp;L. It never asks your wallet to sign or send anything.</p>
+      <b class="cxt">${a ? 'Connected' : 'Connect'}</b><p class="cxs">Connecting shares your address, so mrkts can show your positions and P&amp;L. To trade, your wallet approves a trading key on Hyperliquid once: it can place and cancel orders and can never withdraw. mrkts never asks your wallet to send funds.</p>
       ${a ? `<div class="cxc"><span>${esc(conn.wallet())}</span><b class="mono">${short(a)}</b><a class="btn" href="/app?a=${a}">My positions <span class="ar">→</span></a><button class="btn ghost cxd" type="button">Disconnect</button></div>` : ''}
       <div class="cxw">${ws || '<p class="cxn">No browser wallet found here. Paste an address below, or open mrkts in your wallet app\'s browser.</p>'}</div>
       <form class="cxf"><input placeholder="or paste any 0x… address" spellcheck="false" autocomplete="off" aria-label="Hyperliquid address"><button class="btn ghost" type="submit">Use it</button></form>
@@ -205,7 +210,7 @@ const M = (() => {
       const b = e.target.closest('.cxb'); if (!b) return;
       const d = b.dataset.w === '__eth' ? { provider: window.ethereum, info: { name: 'Browser wallet' } } : WAL.get(b.dataset.w); if (!d) return;
       err('Check your wallet…');
-      try { const acc = await d.provider.request({ method: 'eth_requestAccounts' }); const x = acc && acc[0]; if (!x) throw new Error('No account was shared.'); setConn(x, d.info.name); cxClose(); }
+      try { const acc = await d.provider.request({ method: 'eth_requestAccounts' }); const x = acc && acc[0]; if (!x) throw new Error('No account was shared.'); setConn(x, d.info.name, d.info.rdns); cxClose(); }
       catch (x) { err(x && x.code === 4001 ? 'Connection cancelled in your wallet.' : 'Couldn\'t connect: ' + ((x && x.message) || 'unknown error').slice(0, 120)); } };
     $('.cxf', el).onsubmit = e => { e.preventDefault(); const v = $('.cxf input', el).value.trim().toLowerCase(); if (!isAddr(v)) return err('That isn\'t a Hyperliquid address. It starts with 0x and has 40 characters after it.'); setConn(v, 'Address'); cxClose(); };
   }
@@ -233,5 +238,5 @@ const M = (() => {
   function progress() { const b = document.createElement('div'); b.className = 'prog'; document.body.append(b);
     const f = () => { const h = document.documentElement.scrollHeight - innerHeight; b.style.transform = `scaleX(${h > 0 ? Math.min(1, scrollY / h) : 0})`; }; f(); addEventListener('scroll', f, { passive: true }); }
   addEventListener('DOMContentLoaded', () => { words(); reveal(); hover(); if (!START) progress(); });
-  return { logo, logoIn, conn, cxOpen, venue, session, zone, funding, DEXNAME, ws, live: () => LIVE, $, $$, esc, RM, info, markets, mids, candles, book, trades, account, top, px, pct, usd, short, cls, roll, countTo, flash, reveal, spark, mark, NAMES };
+  return { logo, logoIn, conn, setConn, provider, cxOpen, venue, session, zone, funding, DEXNAME, ws, live: () => LIVE, $, $$, esc, RM, info, markets, mids, candles, book, trades, account, top, px, pct, usd, short, cls, roll, countTo, flash, reveal, spark, mark, NAMES };
 })();
