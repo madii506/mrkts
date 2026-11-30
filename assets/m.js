@@ -100,6 +100,10 @@ const M = (() => {
     return s + '$' + t;
   }
   const short = a => a ? a.slice(0, 6) + '…' + a.slice(-4) : '';
+  // real logos: Hyperliquid serves an icon for every market it lists (HIP-3 ones too, e.g. xyz:NVDA); the ticker shows if one is missing
+  const logoIn = (coin, sym) => { const t = String(sym || coin).replace(/^.*:/, '').replace(/[^A-Za-z0-9]/g, '').slice(0, 3), ok = /^[A-Za-z0-9:_-]+$/.test(coin);
+    return `<b>${esc(t)}</b>${ok ? `<img src="https://app.hyperliquid.xyz/coins/${coin}.svg" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}`; };
+  const logo = (coin, sym, cl = '') => `<span class="ic lg ${cl}">${logoIn(coin, sym)}</span>`;
   const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : 'mu';
 
   // animation helpers
@@ -137,14 +141,51 @@ const M = (() => {
     const h = document.createElement('header'); h.className = 'nav';
     h.innerHTML = `<a class="brand" href="/" aria-label="mrkts home">${mark(24)}mrkts</a>
       <nav class="links">${L.map(([k, href, t]) => `<a href="${href}" class="${k === page ? 'on' : ''}">${t}</a>`).join('')}</nav>
-      <div class="cta"><a class="btn" href="/app">Open terminal <span class="ar">→</span></a><button class="menu" aria-label="Menu" aria-expanded="false"><i></i><i></i></button></div>
-      <div class="drop">${L.map(([k, href, t]) => `<a href="${href}" class="${k === page ? 'on' : ''}">${t}</a>`).join('')}</div>`;
+      <div class="cta"><button class="btn ghost cbtn" type="button" data-conn>Connect</button><a class="btn" href="/app">Open terminal <span class="ar">→</span></a><button class="menu" aria-label="Menu" aria-expanded="false"><i></i><i></i></button></div>
+      <div class="drop">${L.map(([k, href, t]) => `<a href="${href}" class="${k === page ? 'on' : ''}">${t}</a>`).join('')}<button type="button" class="dcon" data-conn>Connect</button></div>`;
     document.body.prepend(h);
     const mb = h.querySelector('.menu'); mb.addEventListener('click', () => { const o = h.classList.toggle('mopen'); mb.setAttribute('aria-expanded', o); });
     const shut = () => { h.classList.remove('mopen'); mb.setAttribute('aria-expanded', false); };
     document.addEventListener('click', e => { if (h.classList.contains('mopen') && !h.contains(e.target)) shut(); }); addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
     const onScroll = () => h.classList.toggle('solid', scrollY > 30 || page !== 'explore'); onScroll(); addEventListener('scroll', onScroll, { passive: true });
   }
+  // connect: mrkts only reads an address (from a browser wallet, or pasted) to show that account's Hyperliquid positions.
+  // It never asks a wallet to sign or send anything.
+  const WAL = new Map();
+  addEventListener('eip6963:announceProvider', e => { const d = e.detail; if (d && d.info && d.provider) WAL.set(d.info.uuid || d.info.name, d); });
+  try { dispatchEvent(new Event('eip6963:requestProvider')); } catch (e) { }
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { } } };
+  const isAddr = a => /^0x[0-9a-f]{40}$/.test(a || '');
+  const conn = { get: () => { const a = ls.get('mrkts:conn'); return isAddr(a) ? a : null; }, wallet: () => ls.get('mrkts:wallet') || '' };
+  function setConn(a, w) { a = a ? a.toLowerCase() : null; ls.set('mrkts:conn', a); ls.set('mrkts:wallet', a ? (w || 'Address') : null); if (a) ls.set('mrkts:addr', JSON.stringify(a)); paintConn(); dispatchEvent(new CustomEvent('mrkts:conn', { detail: a })); }
+  function paintConn() { const a = conn.get(); $$('[data-conn]').forEach(b => { b.classList.toggle('on', !!a); b.innerHTML = a ? `<i class="cdot"></i>${short(a)}` : 'Connect'; b.setAttribute('aria-label', a ? 'Connected ' + a : 'Connect a wallet'); }); }
+  function cxOpen() {
+    let el = $('#cx'); if (!el) { el = document.createElement('div'); el.id = 'cx'; el.className = 'cx'; document.body.append(el); }
+    const a = conn.get(), list = [...WAL.values()], fallback = !list.length && window.ethereum;
+    const ws = list.map(d => `<button class="cxb" data-w="${esc(d.info.uuid || d.info.name)}">${/^data:image\//.test(d.info.icon || '') ? `<img src="${esc(d.info.icon)}" alt="">` : '<i></i>'}<span>${esc(d.info.name)}</span><em>Connect</em></button>`).join('')
+      + (fallback ? '<button class="cxb" data-w="__eth"><i></i><span>Browser wallet</span><em>Connect</em></button>' : '');
+    el.innerHTML = `<div class="cxp" role="dialog" aria-modal="true" aria-label="Connect"><button class="cxx" aria-label="Close">×</button>
+      <b class="cxt">${a ? 'Connected' : 'Connect'}</b><p class="cxs">mrkts reads your Hyperliquid account to show your positions and P&amp;L. It never asks your wallet to sign or send anything.</p>
+      ${a ? `<div class="cxc"><span>${esc(conn.wallet())}</span><b class="mono">${short(a)}</b><a class="btn" href="/app?a=${a}">My positions <span class="ar">→</span></a><button class="btn ghost cxd" type="button">Disconnect</button></div>` : ''}
+      <div class="cxw">${ws || '<p class="cxn">No browser wallet found here. Paste an address below, or open mrkts in your wallet app\'s browser.</p>'}</div>
+      <form class="cxf"><input placeholder="or paste any 0x… address" spellcheck="false" autocomplete="off" aria-label="Hyperliquid address"><button class="btn ghost" type="submit">Use it</button></form>
+      <p class="cxe" aria-live="polite"></p></div>`;
+    el.hidden = false; requestAnimationFrame(() => el.classList.add('in'));
+    const err = t => { $('.cxe', el).textContent = t; };
+    el.onclick = async e => {
+      if (e.target === el || e.target.closest('.cxx')) return cxClose();
+      if (e.target.closest('.cxd')) { setConn(null); return cxClose(); }
+      const b = e.target.closest('.cxb'); if (!b) return;
+      const d = b.dataset.w === '__eth' ? { provider: window.ethereum, info: { name: 'Browser wallet' } } : WAL.get(b.dataset.w); if (!d) return;
+      err('Check your wallet…');
+      try { const acc = await d.provider.request({ method: 'eth_requestAccounts' }); const x = acc && acc[0]; if (!x) throw new Error('No account was shared.'); setConn(x, d.info.name); cxClose(); }
+      catch (x) { err(x && x.code === 4001 ? 'Connection cancelled in your wallet.' : 'Couldn\'t connect: ' + ((x && x.message) || 'unknown error').slice(0, 120)); } };
+    $('.cxf', el).onsubmit = e => { e.preventDefault(); const v = $('.cxf input', el).value.trim().toLowerCase(); if (!isAddr(v)) return err('That isn\'t a Hyperliquid address. It starts with 0x and has 40 characters after it.'); setConn(v, 'Address'); cxClose(); };
+  }
+  function cxClose() { const el = $('#cx'); if (!el) return; el.classList.remove('in'); setTimeout(() => { el.hidden = true; }, 200); }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-conn]'); if (b) { e.preventDefault(); cxOpen(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape') cxClose(); });
+  addEventListener('DOMContentLoaded', paintConn);
   const START = document.body.dataset.page === 'start';
   if (!START) nav();
   // headings rise word by word; cards light up under the cursor; main buttons lean toward it
@@ -165,5 +206,5 @@ const M = (() => {
   function progress() { const b = document.createElement('div'); b.className = 'prog'; document.body.append(b);
     const f = () => { const h = document.documentElement.scrollHeight - innerHeight; b.style.transform = `scaleX(${h > 0 ? Math.min(1, scrollY / h) : 0})`; }; f(); addEventListener('scroll', f, { passive: true }); }
   addEventListener('DOMContentLoaded', () => { words(); reveal(); hover(); if (!START) progress(); });
-  return { venue, session, zone, funding, DEXNAME, $, $$, esc, RM, info, markets, mids, candles, book, trades, account, top, px, pct, usd, short, cls, roll, countTo, flash, reveal, spark, mark, NAMES };
+  return { logo, logoIn, conn, cxOpen, venue, session, zone, funding, DEXNAME, $, $$, esc, RM, info, markets, mids, candles, book, trades, account, top, px, pct, usd, short, cls, roll, countTo, flash, reveal, spark, mark, NAMES };
 })();

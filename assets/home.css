@@ -381,3 +381,7 @@
 @keyframes sweep { 0% { opacity: 1; background-position: -67% 0; } 85% { opacity: 1; } 100% { opacity: 0; background-position: 167% 0; } }
 /* cards lean toward the cursor */
 .tc, .kt, .tcard, .rs, .ex, .mvb, .fbox, .tst, .fact { transform-style: preserve-3d; }
+
+/* logos */
+.mrow .ic.lg, .mvr .ic.lg { border-radius: 50%; }
+.fsym { display: inline-flex; align-items: center; gap: 7px; }

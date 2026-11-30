@@ -137,3 +137,13 @@ input[type=range] { width: 100%; accent-color: #45e6a0; height: 24px; }
   .th { gap: 10px; } .hp b { font-size: 22px; } .fst { grid-template-columns: 1fr 1fr; } .fst div:nth-child(odd) { border-left: 0; padding-left: 0; } .fst div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .mvw { grid-template-columns: 1fr; } .tog { margin-left: 0; } .pkt .hm { display: none; } .pk { padding: 64px 8px 8px; }
 }
+
+/* logos, notes and the leaderboard tab */
+.mkb .ic { width: 42px; height: 42px; font-size: 12px; }
+.strip a .ic { margin-left: -6px; }
+.mvn { display: flex; align-items: center; gap: 10px; min-width: 0; } .mvn > span { min-width: 0; }
+.pmk { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; } .pmk:hover { text-decoration: underline; }
+.pnote { color: var(--mu); font-size: 13px; margin-bottom: 10px; } .pnote b { color: var(--tx); }
+.lnk { color: var(--up); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ldr { overflow-x: auto; } .ldr tr.r1 { cursor: pointer; } .ldr tr.r1:hover { background: rgba(255,255,255,.03); } .ldr td { font-size: 13.5px; } .ldr small { font-size: 11.5px; }
+@media (max-width: 860px) { .ldr .hm { display: none; } }

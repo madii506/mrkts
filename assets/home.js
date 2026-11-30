@@ -84,7 +84,7 @@
   function board() {
     const R = rows(); if (!R.length) { $('#mRows').innerHTML = '<div class="empty">No markets in this group right now.</div>'; return; }
     $('#mRows').innerHTML = R.map((r, i) => `<a class="mrow enter" href="/app?m=${encodeURIComponent(r.coin)}" style="animation-delay:${i * 45}ms">
-      <span class="ic">${ic(r)}</span><span class="nm"><b>${esc(r.name)}</b><small>${esc(r.sym)} · ${r.cat.toUpperCase()}</small></span>
+      ${M.logo(r.coin, r.sym)}<span class="nm"><b>${esc(r.name)}</b><small>${esc(r.sym)} · ${r.cat.toUpperCase()}</small></span>
       <span class="p" data-c="${esc(r.coin)}">${px(r.px)}</span><span class="c ${cls(r.ch)}" data-ch="${esc(r.coin)}">${pct(r.ch)}</span>
       <span class="sp" data-sp="${esc(r.coin)}">${SP[r.coin] ? spark(SP[r.coin], 120, 34, SP[r.coin].at(-1) >= SP[r.coin][0]) : ''}</span><span class="v">${usd(r.vol)} vol</span></a>`).join('');
   }
@@ -114,7 +114,7 @@
   function movers() {
     const L = ALL.filter(r => r.vol >= 1e6), U = L.filter(r => r.ch > 0).sort((a, b) => b.ch - a.ch).slice(0, 6), D = L.filter(r => r.ch < 0).sort((a, b) => a.ch - b.ch).slice(0, 6);
     const mx = Math.max(...[...U, ...D].map(r => Math.abs(r.ch)), .0001);
-    const row = (r, i) => `<a class="mvr" href="/app?m=${encodeURIComponent(r.coin)}"><span class="ic">${ic(r)}</span><span class="nm"><b>${esc(r.name)}</b><small>${esc(r.sym)} · ${r.cat.toUpperCase()}</small></span><span class="bb"><i style="width:${(Math.abs(r.ch) / mx * 100).toFixed(1)}%;background:${r.ch >= 0 ? 'var(--up)' : 'var(--dn)'};transition-delay:${150 + i * 80}ms"></i></span><span class="v ${cls(r.ch)}">${pct(r.ch)}</span></a>`;
+    const row = (r, i) => `<a class="mvr" href="/app?m=${encodeURIComponent(r.coin)}">${M.logo(r.coin, r.sym)}<span class="nm"><b>${esc(r.name)}</b><small>${esc(r.sym)} · ${r.cat.toUpperCase()}</small></span><span class="bb"><i style="width:${(Math.abs(r.ch) / mx * 100).toFixed(1)}%;background:${r.ch >= 0 ? 'var(--up)' : 'var(--dn)'};transition-delay:${150 + i * 80}ms"></i></span><span class="v ${cls(r.ch)}">${pct(r.ch)}</span></a>`;
     const nU = ALL.filter(r => r.ch > 0).length, nD = ALL.filter(r => r.ch < 0).length;
     M.kset('kvUp', nU, v => Math.round(v).toString(), 'markets of ' + ALL.length, 'up'); M.kset('kvDn', nD, v => Math.round(v).toString(), 'markets of ' + ALL.length, 'dn');
     if (U[0]) M.kset('kvBg', U[0].ch * 100, v => '+' + v.toFixed(2) + '%', U[0].name, 'up'); if (D[0]) M.kset('kvBf', D[0].ch * 100, v => '−' + Math.abs(v).toFixed(2) + '%', D[0].name, 'dn');
@@ -215,7 +215,7 @@
   (async function fund() {
     let A; try { A = (await M.markets()).filter(r => r.oi > 1e6); } catch (e) { setTimeout(fund, 10000); return; }
     const yr = f => f * 24 * 365, S = A.slice().sort((a, b) => b.fund - a.fund), P = S.filter(r => r.fund > 0).slice(0, 5), Ng = S.filter(r => r.fund < 0).reverse().slice(0, 5), mx = Math.max(...[...P, ...Ng].map(r => Math.abs(yr(r.fund))), 1e-9);
-    const row = (r, i) => `<a class="fr2" href="/app?m=${encodeURIComponent(r.coin)}"><b>${esc(r.sym)}</b><div class="bb"><i style="width:${(Math.abs(yr(r.fund)) / mx * 100).toFixed(1)}%;background:${r.fund >= 0 ? 'var(--up)' : 'var(--dn)'};animation-delay:${i * 90}ms"></i></div><span class="v ${cls(r.fund)}">${(yr(r.fund) * 100).toFixed(1)}%</span></a>`;
+    const row = (r, i) => `<a class="fr2" href="/app?m=${encodeURIComponent(r.coin)}"><b class="fsym">${M.logo(r.coin, r.sym, 'sm')}${esc(r.sym)}</b><div class="bb"><i style="width:${(Math.abs(yr(r.fund)) / mx * 100).toFixed(1)}%;background:${r.fund >= 0 ? 'var(--up)' : 'var(--dn)'};animation-delay:${i * 90}ms"></i></div><span class="v ${cls(r.fund)}">${(yr(r.fund) * 100).toFixed(1)}%</span></a>`;
     $('#fP').innerHTML = P.length ? P.map(row).join('') : '<div class="empty">No market has longs paying right now.</div>'; $('#fN').innerHTML = Ng.length ? Ng.map(row).join('') : '<div class="empty">No market has shorts paying right now.</div>';
     const ys = A.map(r => yr(r.fund)).sort((a, b) => a - b), med = ys.length ? ys[Math.floor(ys.length / 2)] : 0, Hx = A.slice().sort((a, b) => Math.abs(b.fund) - Math.abs(a.fund))[0];
     M.kset('kfL', A.filter(r => r.fund > 0).length, v => Math.round(v).toString()); M.kset('kfS', A.filter(r => r.fund < 0).length, v => Math.round(v).toString());
@@ -387,7 +387,7 @@
     $('#dvClock').innerHTML = `<b>${t} UTC</b> · ` + (S ? `${esc(S.name)} <span class="${S.open ? 'up' : 'dn'}">${S.open ? 'open' : 'closed'}</span> · this market <span class="up">open 24/7</span>` : `this market <span class="up">open 24/7</span>`); }
   async function pick(i, user) {
     if (user) auto = false; cur = i; const r = L[i]; $$('#dvTabs button').forEach((b, j) => b.classList.toggle('on', j === i));
-    $('#dvIc').textContent = r.sym.replace(/[^A-Za-z0-9]/g, '').slice(0, 3); $('#dvName').textContent = r.name; $('#dvSym').textContent = r.sym + ' · ' + r.cat.toUpperCase() + ' · ' + (r.dex ? 'HIP-3' : 'PERP');
+    const di = $('#dvIc'); di.classList.add('lg'); di.innerHTML = M.logoIn(r.coin, r.sym); $('#dvName').textContent = r.name; $('#dvSym').textContent = r.sym + ' · ' + r.cat.toUpperCase() + ' · ' + (r.dex ? 'HIP-3' : 'PERP');
     const p = $('#dvPx'); p.textContent = px(r.px); p.dataset.rt = px(r.px); const c = $('#dvCh'); c.textContent = pct(r.ch); c.className = 'mono ' + cls(r.ch);
     $('#dvGo').href = '/app?m=' + encodeURIComponent(r.coin); clock(); hov = -1; ohlc();
     try { const k = await M.candles(r.coin, '1h', 72); if (cur !== i) return; K = k; } catch (e) { if (cur === i) K = []; }

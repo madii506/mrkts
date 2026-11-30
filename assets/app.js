@@ -18,13 +18,13 @@
     FAV = FAV.filter(c => BY.has(c)); strip();
     $('#pq').placeholder = `Search ${ALL.length} markets: BTC, Nvidia, gold, OpenAI…`;
     const want = P.get('m'); select(want && BY.has(want) ? want : 'BTC');
-    const a = P.get('a') || store.get('mrkts:addr', ''); if (a) { $('#addr').value = a; if (P.get('a')) lookup(a); }
+    whose(); leaders();
     movers();
   }
 
   // ---------- favourites ----------
   function strip() {
-    $('#strip').innerHTML = FAV.map(c => BY.get(c)).filter(Boolean).map((r, i) => `<a href="?m=${encodeURIComponent(r.coin)}" data-c="${esc(r.coin)}" class="${r.coin === SEL ? 'on' : ''}" style="animation-delay:${i * 35}ms"><b>${esc(r.sym)}</b><span data-p="${esc(r.coin)}">${px(r.px)}</span><span class="${cls(r.ch)}" data-ch="${esc(r.coin)}">${pct(r.ch)}</span></a>`).join('')
+    $('#strip').innerHTML = FAV.map(c => BY.get(c)).filter(Boolean).map((r, i) => `<a href="?m=${encodeURIComponent(r.coin)}" data-c="${esc(r.coin)}" class="${r.coin === SEL ? 'on' : ''}" style="animation-delay:${i * 35}ms">${M.logo(r.coin, r.sym, 'sm')}<b>${esc(r.sym)}</b><span data-p="${esc(r.coin)}">${px(r.px)}</span><span class="${cls(r.ch)}" data-ch="${esc(r.coin)}">${pct(r.ch)}</span></a>`).join('')
       + '<a href="#" class="add" data-add="1">+ Add markets</a>';
   }
   $('#strip').addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); if (a.dataset.add) openPk('All'); else select(a.dataset.c); });
@@ -35,7 +35,7 @@
   // ---------- pick a market ----------
   function select(coin) {
     const r = BY.get(coin); if (!r) return; SEL = coin; R = r;
-    $('#hIc').textContent = r.sym.replace(/[^A-Za-z0-9]/g, '').slice(0, 3); $('#hName').textContent = r.name;
+    const hi = $('#hIc'); hi.classList.add('lg'); hi.innerHTML = M.logoIn(r.coin, r.sym); $('#hName').textContent = r.name;
     $('#hSym').textContent = `${r.sym} · ${r.cat.toUpperCase()} · ${r.dex ? r.dexName.toUpperCase() + ' HIP-3' : 'PERP'}`;
     const p = $('#hPx'); p.textContent = px(r.px); p.dataset.rt = px(r.px);
     $('#hHi').textContent = '—'; $('#hLo').textContent = '—'; head(); favBtn(); $$('#strip a').forEach(a => a.classList.toggle('on', a.dataset.c === coin));
@@ -200,22 +200,35 @@
       ['Trade it', `<a href="https://app.hyperliquid.xyz/trade/${encodeURIComponent(r.coin)}" target="_blank" rel="noopener">app.hyperliquid.xyz ↗</a>`]];
     $('#mi').innerHTML = F.map(([a, b]) => `<div><small>${a}</small><b>${/^<a /.test(b) ? b : esc(b)}</b></div>`).join(''); }
   function movers() { if (!ALL.length) return; const L = ALL.filter(r => r.vol >= 1e6), U = L.filter(r => r.ch > 0).sort((a, b) => b.ch - a.ch).slice(0, 8), D = L.filter(r => r.ch < 0).sort((a, b) => a.ch - b.ch).slice(0, 8);
-    const row = r => `<div class="mvr2" data-c="${esc(r.coin)}"><span><b>${esc(r.sym)}</b><small>${esc(r.name === r.sym ? r.cat : r.name)}</small></span><span class="mu">${usd(r.vol)}</span><span class="r ${cls(r.ch)}">${pct(r.ch)}</span></div>`;
+    const row = r => `<div class="mvr2" data-c="${esc(r.coin)}"><span class="mvn">${M.logo(r.coin, r.sym, 'md')}<span><b>${esc(r.sym)}</b><small>${esc(r.name === r.sym ? r.cat : r.name)}</small></span></span><span class="mu">${usd(r.vol)}</span><span class="r ${cls(r.ch)}">${pct(r.ch)}</span></div>`;
     $('#mvU').innerHTML = U.map(row).join('') || '<div class="empty">Nothing with $1M+ volume is up today.</div>'; $('#mvD').innerHTML = D.map(row).join('') || '<div class="empty">Nothing with $1M+ volume is down today.</div>'; }
   $('.mvw').addEventListener('click', e => { const r = e.target.closest('[data-c]'); if (r) { select(r.dataset.c); scrollTo({ top: 0, behavior: 'smooth' }); } });
-  async function lookup(a) {
+  async function lookup(a, note) {
     a = (a || '').trim().toLowerCase();
     if (!/^0x[0-9a-f]{40}$/.test(a)) { $('#lout').innerHTML = '<div class="empty">That isn\'t a Hyperliquid address. It starts with 0x and has 40 characters after it.</div>'; return; }
     store.set('mrkts:addr', a); $('#lout').innerHTML = '<div class="empty">Reading positions from Hyperliquid…</div>';
     try { const { value, pos } = await M.account(a); const mk = c => (BY.get(c) || {}).px, up = pos.reduce((s, p) => s + +p.unrealizedPnl, 0);
-      $('#lout').innerHTML = `<div class="acct"><span>Account <b>${short(a)}</b></span><span>Value <b>${usd(value)}</b></span><span>Open positions <b>${pos.length}</b></span><span>Unrealized <b class="${cls(up)}">${usd(up, true)}</b></span></div>` +
+      $('#lout').innerHTML = (note ? `<p class="pnote">${note}</p>` : '') + `<div class="acct"><span>Account <b>${short(a)}</b></span><span>Value <b>${usd(value)}</b></span><span>Open positions <b>${pos.length}</b></span><span>Unrealized <b class="${cls(up)}">${usd(up, true)}</b></span></div>` +
         (pos.length ? `<table class="tbl"><thead><tr><th>Market</th><th>Side</th><th class="r">Size</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">Value</th><th class="r">Unrealized</th><th class="r">Leverage</th><th class="r">Liq.</th></tr></thead><tbody>${pos.map(p => { const s = +p.szi;
-          return `<tr><td><a href="?m=${encodeURIComponent(p.coin)}" data-go="${esc(p.coin)}" style="text-decoration:underline">${esc(p.coin.includes(':') ? p.coin.split(':')[1] + ' · ' + p.coin.split(':')[0] : p.coin)}</a></td><td class="${s > 0 ? 'up' : 'dn'}">${s > 0 ? 'Long' : 'Short'}</td><td class="r mono">${Math.abs(s).toLocaleString('en-US', { maximumFractionDigits: 4 })}</td><td class="r mono">${px(+p.entryPx)}</td><td class="r mono">${px(mk(p.coin))}</td><td class="r mono">${usd(+p.positionValue)}</td><td class="r mono ${cls(+p.unrealizedPnl)}">${usd(+p.unrealizedPnl, true)}</td><td class="r mono">${p.leverage ? p.leverage.value + '× ' + p.leverage.type : '—'}</td><td class="r mono">${p.liquidationPx ? px(+p.liquidationPx) : '—'}</td></tr>`; }).join('')}</tbody></table>`
+          return `<tr><td><a class="pmk" href="?m=${encodeURIComponent(p.coin)}" data-go="${esc(p.coin)}">${M.logo(p.coin, p.coin, 'sm')}${esc(p.coin.includes(':') ? p.coin.split(':')[1] + ' · ' + p.coin.split(':')[0] : p.coin)}</a></td><td class="${s > 0 ? 'up' : 'dn'}">${s > 0 ? 'Long' : 'Short'}</td><td class="r mono">${Math.abs(s).toLocaleString('en-US', { maximumFractionDigits: 4 })}</td><td class="r mono">${px(+p.entryPx)}</td><td class="r mono">${px(mk(p.coin))}</td><td class="r mono">${usd(+p.positionValue)}</td><td class="r mono ${cls(+p.unrealizedPnl)}">${usd(+p.unrealizedPnl, true)}</td><td class="r mono">${p.leverage ? p.leverage.value + '× ' + p.leverage.type : '—'}</td><td class="r mono">${p.liquidationPx ? px(+p.liquidationPx) : '—'}</td></tr>`; }).join('')}</tbody></table>`
           : '<div class="empty">No open positions right now.</div>');
     } catch (e) { $('#lout').innerHTML = '<div class="empty">Couldn\'t read that account just now. Try again in a moment.</div>'; }
   }
   $('#lf').addEventListener('submit', e => { e.preventDefault(); lookup($('#addr').value); });
   $('#lout').addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (a && BY.has(a.dataset.go)) { e.preventDefault(); select(a.dataset.go); scrollTo({ top: 0, behavior: 'smooth' }); } });
+  // whose positions to show: a link's ?a=, then a connected wallet, then this month's #1 trader, so the panel is never empty
+  function whose() { const q = P.get('a'), c = M.conn.get(); $('#bpt [data-v="pos"]').textContent = c && !q ? 'Your positions' : 'Positions';
+    if (q) { $('#addr').value = q; lookup(q); } else if (c) { $('#addr').value = c; lookup(c, 'Your connected wallet.'); } else topOne(true); }
+  addEventListener('mrkts:conn', whose);
+  async function topOne(auto) { $('#lout').innerHTML = '<div class="empty">Finding this month\'s top trader…</div>';
+    try { const d = await M.top(), t = d.top && d.top.month && d.top.month[0]; if (!t) throw 0; $('#addr').value = t.a; lookup(t.a, auto ? `This month's #1 trader on Hyperliquid, +${usd(t.pnl).replace('$', '$')} in 30 days. <button class="lnk" type="button" data-conn>Connect</button> to see yours.` : ''); }
+    catch (e) { $('#lout').innerHTML = '<div class="empty">The leaderboard isn\'t reachable right now. Paste any address above.</div>'; } }
+  // the leaderboard tab: this month's top traders; click one to open their positions
+  async function leaders() { try { const d = await M.top(), T = (d.top && d.top.month || []).slice(0, 12); if (!T.length) throw 0;
+      $('#ldr').innerHTML = `<table class="tbl"><thead><tr><th>#</th><th>Trader</th><th class="r">Profit, 30 days</th><th class="r">Return</th><th class="r hm">Account</th><th class="r hm">Profit, all time</th><th></th></tr></thead><tbody>${T.map((t, i) =>
+        `<tr class="r1" data-a="${t.a}"><td class="mono">${i + 1}</td><td><b>${esc(t.n || short(t.a))}</b><br><small class="mono di">${short(t.a)}</small></td><td class="r mono ${cls(t.pnl)}">${usd(t.pnl, true)}</td><td class="r mono ${cls(t.roi)}">${pct(t.roi)}</td><td class="r mono hm">${usd(t.av)}</td><td class="r mono hm ${cls(t.all)}">${usd(t.all, true)}</td><td class="r"><span class="lnk">Positions →</span></td></tr>`).join('')}</tbody></table>`;
+    } catch (e) { $('#ldr').innerHTML = '<div class="empty">The leaderboard isn\'t reachable right now.</div>'; } }
+  $('#ldr').addEventListener('click', e => { const r = e.target.closest('[data-a]'); if (!r) return; $('#addr').value = r.dataset.a; lookup(r.dataset.a); $('#bpt [data-v="pos"]').click(); });
   $('#topT').addEventListener('click', async () => { $('#lout').innerHTML = '<div class="empty">Finding this month\'s top trader…</div>'; try { const d = await M.top(), t = d.top && d.top.month && d.top.month[0]; if (!t) throw 0; $('#addr').value = t.a; lookup(t.a); } catch (e) { $('#lout').innerHTML = '<div class="empty">The leaderboard isn\'t reachable right now. Try again in a moment.</div>'; } });
 
   // ---------- every market: the picker ----------
@@ -227,7 +240,7 @@
     const L = ALL.filter(r => (PC === 'All' || (PC === 'Fav' ? FAV.includes(r.coin) : r.cat === PC)) && (!q || r.sym.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.coin.toLowerCase().includes(q) || (r.dexName || '').toLowerCase().includes(q)));
     return L.sort((a, b) => { const x = key === 'sym' ? a.sym.localeCompare(b.sym) : (a[key] || 0) - (b[key] || 0); return key === 'sym' ? -x * PD : x * PD; }); }
   function pkRender() { PR = pkRows(); PH = Math.max(0, Math.min(PH, PR.length - 1)); $('#pn').textContent = PR.length + ' of ' + ALL.length;
-    $('#pr').innerHTML = PR.length ? PR.map((r, i) => `<tr class="r1 ${i === PH ? 'hi' : ''}" data-c="${esc(r.coin)}"><td class="st"><button class="star ${FAV.includes(r.coin) ? 'on' : ''}" data-f="${esc(r.coin)}" aria-label="Favourite ${esc(r.sym)}">${FAV.includes(r.coin) ? '★' : '☆'}</button></td><td><span class="mk2"><span class="ic" style="width:30px;height:30px;font-size:10.5px;border-radius:9px">${ic(r)}</span><span><b>${esc(r.sym)}</b> ${dexTag(r)}<br><small>${esc(r.name === r.sym ? r.cat : r.name)}</small></span></span></td><td class="r mono" data-p="${esc(r.coin)}">${px(r.px)}</td><td class="r mono ${cls(r.ch)}">${pct(r.ch)}</td><td class="r mono">${usd(r.vol)}</td><td class="r mono hm">${usd(r.oi)}</td><td class="r mono hm ${cls(r.fund)}">${(r.fund * 24 * 365 * 100).toFixed(1)}%</td><td class="r mono hm">${r.lev}×</td></tr>`).join('')
+    $('#pr').innerHTML = PR.length ? PR.map((r, i) => `<tr class="r1 ${i === PH ? 'hi' : ''}" data-c="${esc(r.coin)}"><td class="st"><button class="star ${FAV.includes(r.coin) ? 'on' : ''}" data-f="${esc(r.coin)}" aria-label="Favourite ${esc(r.sym)}">${FAV.includes(r.coin) ? '★' : '☆'}</button></td><td><span class="mk2">${M.logo(r.coin, r.sym, 'md')}<span><b>${esc(r.sym)}</b> ${dexTag(r)}<br><small>${esc(r.name === r.sym ? r.cat : r.name)}</small></span></span></td><td class="r mono" data-p="${esc(r.coin)}">${px(r.px)}</td><td class="r mono ${cls(r.ch)}">${pct(r.ch)}</td><td class="r mono">${usd(r.vol)}</td><td class="r mono hm">${usd(r.oi)}</td><td class="r mono hm ${cls(r.fund)}">${(r.fund * 24 * 365 * 100).toFixed(1)}%</td><td class="r mono hm">${r.lev}×</td></tr>`).join('')
       : `<tr><td colspan="8" class="empty">${PC === 'Fav' ? 'No favourites yet. Tap ☆ on any market.' : 'No market matches that.'}</td></tr>`; }
   function openPk(c) { if (!ALL.length) return; if (c) PC = c; cats(); PQ = ''; $('#pq').value = ''; PH = 0; pkRender(); $('#pk').hidden = false; document.body.style.overflow = 'hidden'; setTimeout(() => $('#pq').focus(), 30); }
   function closePk() { $('#pk').hidden = true; document.body.style.overflow = ''; }
