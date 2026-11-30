@@ -5,44 +5,105 @@
 <style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>mrkts · Terminal</title>
-<meta name="description" content="Every market on Hyperliquid in one terminal: live chart, order book, trades and any trader's positions. Launched on Elysium.">
+<meta name="description" content="Every perp on Hyperliquid in one terminal: crypto, stocks, indices, commodities, FX and pre-IPO markets. Live chart, order book, depth, trades, an order ticket, funding history and any trader's positions. Launched on Elysium.">
 <meta name="theme-color" content="#070a12">
 <link rel="icon" type="image/png" sizes="32x32" href="/fav-32.png"><link rel="icon" type="image/png" sizes="64x64" href="/fav-64.png"><link rel="apple-touch-icon" href="/fav-180.png">
 <meta property="og:title" content="mrkts · Terminal"><meta property="og:image" content="https://mrkts.vercel.app/og.png"><meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/assets/m.css?v=6">
-<link rel="stylesheet" href="/assets/app.css?v=3">
+<link rel="stylesheet" href="/assets/m.css?v=7">
+<link rel="stylesheet" href="/assets/app.css?v=5">
 </head>
 <body data-page="app">
-<main class="term">
-  <section class="mhead" id="mHead">
-    <div class="mid"><span class="ic" id="hIc">—</span><div><b id="hName">Loading markets…</b><small id="hSym" class="mono">HYPERLIQUID</small></div></div>
+<main class="tm">
+  <!-- the market you're on -->
+  <header class="th card">
+    <button class="mkb" id="mkb" aria-haspopup="dialog" title="All markets (/)"><span class="ic" id="hIc">—</span><span class="mkn"><b id="hName">Loading markets…</b><small class="mono" id="hSym">HYPERLIQUID</small></span><span class="car" aria-hidden="true">▾</span></button>
+    <button class="fav" id="fav" aria-label="Add to favourites" title="Favourite (F)">☆</button>
     <div class="hp"><b class="mono" id="hPx">—</b><span class="mono" id="hCh">—</span><span class="pill hrs" id="hHrs" hidden><i class="dot"></i><span></span></span></div>
-    <div class="hs"><div><small>24h volume</small><b class="mono" id="hVol">—</b></div><div><small>Open interest</small><b class="mono" id="hOi">—</b></div><div><small>Funding / hour</small><b class="mono" id="hFund">—</b></div><div><small>Max leverage</small><b class="mono" id="hLev">—</b></div></div>
-    <a class="btn green" id="hTrade" href="https://app.hyperliquid.xyz/trade" target="_blank" rel="noopener">Trade on Hyperliquid <span class="ar">↗</span></a>
-  </section>
-  <div class="tgrid2">
-    <aside class="side card">
-      <div class="srch"><input id="q" placeholder="Search 300+ markets" autocomplete="off" spellcheck="false" aria-label="Search markets"><kbd>/</kbd></div>
-      <div class="seg cats" id="cats"><button class="on" data-c="All">All</button><button data-c="Crypto">Crypto</button><button data-c="Stocks">Stocks</button><button data-c="Indices">Index</button><button data-c="Commodities">Cmdty</button></div>
-      <div class="list" id="list"><div class="empty">Loading markets from Hyperliquid…</div></div>
-    </aside>
-    <section class="chartc card">
-      <div class="ctop"><div class="seg" id="iv"><button data-i="15m">15m</button><button class="on" data-i="1h">1h</button><button data-i="4h">4h</button><button data-i="1d">1D</button></div><div class="ohlc mono" id="ohlc"></div></div>
-      <div class="cwrap"><canvas id="cv"></canvas><div class="cload" id="cload">Loading chart…</div></div>
+    <div class="hs" id="hs">
+      <div><small>Mark</small><b class="mono" id="hMark">—</b></div>
+      <div><small>Oracle</small><b class="mono" id="hOra">—</b></div>
+      <div><small>24h high</small><b class="mono" id="hHi">—</b></div>
+      <div><small>24h low</small><b class="mono" id="hLo">—</b></div>
+      <div><small>24h volume</small><b class="mono" id="hVol">—</b></div>
+      <div><small>Open interest</small><b class="mono" id="hOi">—</b></div>
+      <div><small>Funding / 1h</small><b class="mono" id="hFund">—</b><em class="mono" id="hCd"></em></div>
+      <div><small>Max leverage</small><b class="mono" id="hLev">—</b></div>
+    </div>
+  </header>
+  <!-- favourites, one click away -->
+  <div class="strip" id="strip"></div>
+
+  <div class="tg">
+    <!-- chart -->
+    <section class="card chartc">
+      <div class="ctop">
+        <div class="seg" id="iv"><button data-i="1m">1m</button><button data-i="5m">5m</button><button data-i="15m">15m</button><button data-i="1h" class="on">1h</button><button data-i="4h">4h</button><button data-i="1d">1D</button><button data-i="1w">1W</button></div>
+        <div class="seg" id="ct"><button data-t="candles" class="on">Candles</button><button data-t="line">Line</button></div>
+        <div class="tog" id="ind"><button data-k="ma20" class="on"><i class="m20"></i>MA 20</button><button data-k="ma50"><i class="m50"></i>MA 50</button><button data-k="vol" class="on">Volume</button></div>
+      </div>
+      <div class="ohlc mono" id="ohlc"></div>
+      <div class="cwrap"><canvas id="cv"></canvas><div class="cload" id="cload">Loading chart…</div><span class="chint mono">Scroll to zoom · drag to pan · double-click to reset</span></div>
     </section>
-    <aside class="right">
-      <div class="card book"><div class="bh"><b>Order book</b><span class="live"><i></i><span>Live</span></span></div><div class="bcols mono"><span>Price</span><span class="r">Size</span><span class="r">Total</span></div><div id="asks" class="lv asks"></div><div class="spread mono" id="spread">—</div><div id="bids" class="lv bids"></div></div>
-      <div class="card trades"><div class="bh"><b>Trades</b><span class="mono di" id="tCount"></span></div><div class="bcols mono"><span>Price</span><span class="r">Size</span><span class="r">Time</span></div><div id="trades" class="tl"></div></div>
+
+    <!-- order book, trades, depth -->
+    <aside class="card bk">
+      <div class="tabs" id="bt"><button data-v="book" class="on">Order book</button><button data-v="trades">Trades</button><button data-v="depth">Depth</button></div>
+      <div class="bkv" data-v="book">
+        <div class="bkh"><span class="live"><i></i><span>Live</span></span><label class="grp">Group <select id="grp"><option value="0">Exact</option><option value="5">5 digits</option><option value="4">4 digits</option><option value="3">3 digits</option></select></label></div>
+        <div class="bcols mono"><span>Price</span><span class="r">Size</span><span class="r">Total</span></div>
+        <div id="asks" class="lv asks"></div><div class="spread mono" id="spread">—</div><div id="bids" class="lv bids"></div>
+        <div class="imb"><span class="up" id="imbB">—</span><div class="imbb"><i id="imbI"></i></div><span class="dn" id="imbA">—</span></div>
+      </div>
+      <div class="bkv" data-v="trades" hidden><div class="bcols mono"><span>Price</span><span class="r">Size</span><span class="r">Time</span></div><div id="trades" class="tl"></div><div class="tsum mono" id="tSum"></div></div>
+      <div class="bkv" data-v="depth" hidden><div class="dwrap"><canvas id="dcv"></canvas></div><div class="dleg mono"><span class="up">Bids</span><span id="dMid">—</span><span class="dn">Asks</span></div></div>
+    </aside>
+
+    <!-- order ticket -->
+    <aside class="card tk" id="tk">
+      <div class="side2" id="sd"><button data-s="long" class="on">Long</button><button data-s="short">Short</button></div>
+      <div class="tabs" id="ot"><button data-o="market" class="on">Market</button><button data-o="limit">Limit</button></div>
+      <label class="fld">Size<span class="inp"><input id="tSz" type="number" value="1000" min="10" step="10" inputmode="decimal"><span>USD</span></span></label>
+      <div class="qs" id="qs"><button data-v="100">$100</button><button data-v="1000">$1K</button><button data-v="10000">$10K</button><button data-v="100000">$100K</button></div>
+      <label class="fld lim" hidden>Limit price<span class="inp"><input id="tPx" type="number" step="any" inputmode="decimal"><span>USD</span></span></label>
+      <label class="fld"><span class="lvr"><span>Leverage</span><b class="mono" id="tLvV">10×</b></span><input id="tLv" type="range" min="1" max="40" value="10"></label>
+      <dl class="tko">
+        <div><dt>Size</dt><dd class="mono" id="oQty">—</dd></div>
+        <div><dt id="oFillL">Est. fill price</dt><dd class="mono" id="oFill">—</dd></div>
+        <div><dt>Price impact</dt><dd class="mono" id="oSlip">—</dd></div>
+        <div><dt>Margin</dt><dd class="mono" id="oMg">—</dd></div>
+        <div><dt>Liquidation, roughly</dt><dd class="mono" id="oLiq">—</dd></div>
+        <div><dt>Fee</dt><dd class="mono" id="oFee">—</dd></div>
+        <div><dt>Funding / 1h</dt><dd class="mono" id="oFund">—</dd></div>
+      </dl>
+      <a class="btn green tgo" id="tGo" href="https://app.hyperliquid.xyz/trade" target="_blank" rel="noopener">Long on Hyperliquid <span class="ar">↗</span></a>
+      <p class="tkn">You place the order on Hyperliquid, from your own account. Estimates use the live order book and the base fee tier.</p>
     </aside>
   </div>
-  <section class="card look">
-    <div class="lh"><div><b>Any trader's positions</b><small class="mu">Every account on Hyperliquid is public. Paste an address, or pick one from the <a href="/traders">leaderboard</a>.</small></div>
-      <form id="lf" class="lf"><input id="addr" placeholder="0x… trader address" spellcheck="false" autocomplete="off" aria-label="Trader address"><button class="btn" type="submit">Look up</button></form></div>
-    <div id="lout"><div class="empty">No address yet.</div></div>
+
+  <!-- positions, funding, market info, movers -->
+  <section class="card bp">
+    <div class="tabs bpt" id="bpt"><button data-v="pos" class="on">Positions</button><button data-v="fund">Funding</button><button data-v="info">Market info</button><button data-v="mov">Movers</button></div>
+    <div class="bpv" data-v="pos">
+      <div class="lh"><small class="mu">Every account on Hyperliquid is public. Paste an address, or open the <a href="/traders">leaderboard</a>.</small>
+        <form id="lf" class="lf"><input id="addr" placeholder="0x… trader address" spellcheck="false" autocomplete="off" aria-label="Trader address"><button class="btn" type="submit">Look up</button><button class="btn ghost" type="button" id="topT">This month's #1</button></form></div>
+      <div id="lout"><div class="empty">No address yet.</div></div>
+    </div>
+    <div class="bpv" data-v="fund" hidden><div class="fst" id="fst"></div><div class="fwrap"><canvas id="fcv"></canvas></div><p class="fine2">Hyperliquid pays funding every hour. Positive means longs pay shorts. Last 7 days, hourly.</p></div>
+    <div class="bpv" data-v="info" hidden><div class="mi" id="mi"></div></div>
+    <div class="bpv" data-v="mov" hidden><div class="mvw"><div><h3 class="up">Up the most</h3><div id="mvU"></div></div><div><h3 class="dn">Down the most</h3><div id="mvD"></div></div></div></div>
   </section>
-  <p class="disc">Prices and books are read live from Hyperliquid's public API in your browser. Trading happens on Hyperliquid from your own account; trading straight from Elysium contracts opens with Elysium's network upgrade. Perps are risky.</p>
+  <p class="disc">Prices, books, trades and funding are read live from Hyperliquid's public API in your browser, across every perp dex Hyperliquid lists. Trading happens on Hyperliquid from your own account; trading straight from Elysium contracts opens with Elysium's network upgrade. Perps are risky.</p>
 </main>
-<script src="/assets/m.js?v=6"></script>
-<script src="/assets/app.js?v=4"></script>
+
+<!-- every market -->
+<div class="pk" id="pk" hidden>
+  <div class="pkp" role="dialog" aria-modal="true" aria-label="All markets">
+    <div class="pkh"><input id="pq" placeholder="Search every market" autocomplete="off" spellcheck="false" aria-label="Search markets"><span class="mono di" id="pn"></span><button class="pkx" id="pkx" aria-label="Close">esc</button></div>
+    <div class="pkc" id="pc"></div>
+    <div class="pkt"><table class="tbl"><thead><tr><th class="st"></th><th><button data-s="sym">Market</button></th><th class="r"><button data-s="px">Price</button></th><th class="r"><button data-s="ch">24h</button></th><th class="r"><button data-s="vol" class="on">Volume</button></th><th class="r hm"><button data-s="oi">Open interest</button></th><th class="r hm"><button data-s="fund">Funding / yr</button></th><th class="r hm"><button data-s="lev">Max lev.</button></th></tr></thead><tbody id="pr"></tbody></table></div>
+  </div>
+</div>
+<script src="/assets/m.js?v=7"></script>
+<script src="/assets/app.js?v=5"></script>
 </body>
 </html>
