@@ -12,45 +12,66 @@ const M = (() => {
     return r.json();
   }
   // HIP-3 builder markets (stocks, indices, commodities) come from the xyz deployer on Hyperliquid
-  const IDX = new Set(['SP500', 'XYZ100', 'NDX', 'US500', 'USTECH', 'DJI', 'KR200', 'NIKKEI', 'JP225', 'DAX', 'EWY', 'SMALL2000', 'SOXL', 'KORU']);
-  const CMD = new Set(['GOLD', 'SILVER', 'CL', 'BRENTOIL', 'NATGAS', 'COPPER', 'PLATINUM', 'PALLADIUM', 'URANIUM', 'WHEAT', 'CORN', 'USOIL']);
+  const IDX = new Set(['SP500', 'XYZ100', 'NDX', 'US500', 'USTECH', 'DJI', 'KR200', 'NIKKEI', 'JP225', 'DAX', 'NIFTY', 'EWY', 'EWJ', 'EWZ', 'EWT', 'SMALL2000', 'SOXL', 'SOXS', 'TQQQ', 'KORU', 'MAGS', 'XBI', 'TLT', 'URNM', 'XLE', 'SMH', 'IGV', 'GDX', 'NVDL',
+    'TOTAL2', 'OTHERS', 'BTCD', 'BVIV', '10Y', '30Y', '2Y']);
+  const CMD = new Set(['GOLD', 'SILVER', 'CL', 'BRENTOIL', 'NATGAS', 'COPPER', 'PLATINUM', 'PALLADIUM', 'URANIUM', 'WHEAT', 'CORN', 'USOIL', 'HO']);
   const FX = new Set(['EUR', 'JPY', 'GBP', 'CHF', 'AUD', 'CAD', 'CNH', 'KRW', 'DXY']);
   const NAMES = { BTC: 'Bitcoin', ETH: 'Ethereum', HYPE: 'Hyperliquid', SOL: 'Solana', XRP: 'XRP', ZEC: 'Zcash', XMR: 'Monero', DOGE: 'Dogecoin', BNB: 'BNB', LINK: 'Chainlink', AAVE: 'Aave', SUI: 'Sui', NEAR: 'Near', UNI: 'Uniswap', ENA: 'Ethena',
-    SP500: 'S&P 500', XYZ100: 'Nasdaq-style 100', GOLD: 'Gold', SILVER: 'Silver', CL: 'WTI crude oil', BRENTOIL: 'Brent crude oil', NATGAS: 'Natural gas', COPPER: 'Copper',
-    NVDA: 'Nvidia', TSLA: 'Tesla', AAPL: 'Apple', GOOGL: 'Alphabet', MSFT: 'Microsoft', AMZN: 'Amazon', META: 'Meta', AMD: 'AMD', MU: 'Micron', MSTR: 'Strategy', COIN: 'Coinbase', NFLX: 'Netflix', PLTR: 'Palantir', HOOD: 'Robinhood', INTC: 'Intel', ORCL: 'Oracle', AVGO: 'Broadcom', TSM: 'TSMC', SNDK: 'SanDisk', SMSN: 'Samsung', SKHX: 'SK hynix', NBIS: 'Nebius', EWY: 'MSCI Korea ETF', SOXL: 'Semis 3x ETF' };
+    LTC: 'Litecoin', ADA: 'Cardano', AVAX: 'Avalanche', DOT: 'Polkadot', TRX: 'Tron', TON: 'Toncoin', PUMP: 'Pump.fun', FARTCOIN: 'Fartcoin', WLD: 'Worldcoin', TAO: 'Bittensor', ARB: 'Arbitrum', OP: 'Optimism', APT: 'Aptos', SEI: 'Sei', INJ: 'Injective', TIA: 'Celestia', PENGU: 'Pudgy Penguins', BCH: 'Bitcoin Cash', HBAR: 'Hedera', XLM: 'Stellar', ONDO: 'Ondo', LDO: 'Lido', CRV: 'Curve', PENDLE: 'Pendle', JUP: 'Jupiter', VIRTUAL: 'Virtuals', WIF: 'dogwifhat', TRUMP: 'Official Trump', BERA: 'Berachain', KAITO: 'Kaito', ETC: 'Ethereum Classic', FIL: 'Filecoin', ATOM: 'Cosmos', ALGO: 'Algorand',
+    SP500: 'S&P 500', XYZ100: 'Nasdaq-style 100', GOLD: 'Gold', SILVER: 'Silver', CL: 'WTI crude oil', BRENTOIL: 'Brent crude oil', NATGAS: 'Natural gas', COPPER: 'Copper', PLATINUM: 'Platinum', PALLADIUM: 'Palladium', HO: 'Heating oil',
+    NVDA: 'Nvidia', TSLA: 'Tesla', AAPL: 'Apple', GOOGL: 'Alphabet', MSFT: 'Microsoft', AMZN: 'Amazon', META: 'Meta', AMD: 'AMD', MU: 'Micron', MSTR: 'Strategy', COIN: 'Coinbase', NFLX: 'Netflix', PLTR: 'Palantir', HOOD: 'Robinhood', INTC: 'Intel', ORCL: 'Oracle', AVGO: 'Broadcom', TSM: 'TSMC', SNDK: 'SanDisk', SMSN: 'Samsung', SKHX: 'SK hynix', NBIS: 'Nebius',
+    CRCL: 'Circle', COST: 'Costco', LLY: 'Eli Lilly', RIVN: 'Rivian', BABA: 'Alibaba', CRWV: 'CoreWeave', GME: 'GameStop', SOFTBANK: 'SoftBank', HYUNDAI: 'Hyundai', KIOXIA: 'Kioxia', HIMS: 'Hims & Hers', DKNG: 'DraftKings', LITE: 'Lumentum', BX: 'Blackstone', MRVL: 'Marvell', RKLB: 'Rocket Lab', ZM: 'Zoom', EBAY: 'eBay', ARM: 'Arm',
+    ASML: 'ASML', BB: 'BlackBerry', DELL: 'Dell', IBM: 'IBM', NOW: 'ServiceNow', WDC: 'Western Digital', NOK: 'Nokia', BE: 'Bloom Energy', QCOM: 'Qualcomm', AMAT: 'Applied Materials', GEV: 'GE Vernova', NET: 'Cloudflare', CRWD: 'CrowdStrike', RDDT: 'Reddit', MRNA: 'Moderna', CVX: 'Chevron', LRCX: 'Lam Research',
+    GLW: 'Corning', TTWO: 'Take-Two', ICE: 'Intercontinental Exchange', PANW: 'Palo Alto Networks', COHR: 'Coherent', STX: 'Seagate', VST: 'Vistra', TER: 'Teradyne', CIEN: 'Ciena', MELI: 'MercadoLibre', SMCI: 'Supermicro', SOFI: 'SoFi', CIFR: 'Cipher Mining', IONQ: 'IonQ', GPRO: 'GoPro', TCNT: 'Tencent', XIAOMI: 'Xiaomi', RELIANCE: 'Reliance Industries', CAMBRICON: 'Cambricon', UMC: 'UMC', IREN: 'IREN',
+    SPCX: 'SpaceX (pre-IPO)', OAI: 'OpenAI (pre-IPO)', ANTH: 'Anthropic (pre-IPO)', SHEIN: 'Shein (pre-IPO)', OURA: 'Oura (pre-IPO)', JIO: 'Jio Platforms (pre-IPO)', CXMT: 'CXMT (pre-IPO)', MINIMAX: 'MiniMax', ZHIPU: 'Zhipu AI', UNITREE: 'Unitree',
+    EWY: 'MSCI Korea ETF', EWJ: 'MSCI Japan ETF', EWZ: 'MSCI Brazil ETF', EWT: 'MSCI Taiwan ETF', SOXL: 'Semis 3x ETF', SOXS: 'Semis 3x bear ETF', TQQQ: 'Nasdaq 3x ETF', KORU: 'Korea 3x ETF', MAGS: 'Magnificent 7 ETF', XBI: 'Biotech ETF', TLT: '20+ year Treasury ETF', URNM: 'Uranium miners ETF', XLE: 'Energy ETF',
+    SMH: 'Semiconductor ETF', IGV: 'Software ETF', GDX: 'Gold miners ETF', NVDL: 'Nvidia 2x ETF', KR200: 'KOSPI 200', JP225: 'Nikkei 225', NIFTY: 'Nifty 50', TOTAL2: 'Crypto market cap ex BTC', OTHERS: 'Crypto outside the top 10', BTCD: 'Bitcoin dominance', BVIV: 'Bitcoin volatility index',
+    '10Y': 'US 10-year yield', '30Y': 'US 30-year yield', '2Y': 'US 2-year yield', JPY: 'Japanese yen', EUR: 'Euro', GBP: 'British pound' };
   const cat = (dex, sym) => dex === '' ? 'Crypto' : IDX.has(sym) ? 'Indices' : CMD.has(sym) ? 'Commodities' : FX.has(sym) ? 'FX' : 'Stocks';
 
-  let MK = null, MKt = 0;
+  let MK = null, MKt = 0, DEXES = null;
   function markets() { if (MK && Date.now() - MKt < 5000) return MK; MKt = Date.now(); MK = loadMarkets().catch(e => { MK = null; throw e; }); return MK; }
+  async function dexes() {
+    if (DEXES) return DEXES;
+    try { const d = await info({ type: 'perpDexs' }); if (Array.isArray(d)) return (DEXES = d.map(x => x && x.name ? x.name : '').filter((v, i, a) => a.indexOf(v) === i)); } catch (e) { }
+    return (DEXES = ['', 'xyz']);
+  }
+  const DEXNAME = { '': 'Hyperliquid', xyz: 'XYZ', para: 'Paragon', io: 'EntropyIO', mkts: 'Markets by Kinetiq', km: 'Markets by Kinetiq', flx: 'Felix', vntl: 'Ventuals', hyna: 'HyENA', abcd: 'ABCDEx', cash: 'dreamcash' };
+  let LIVE = ['', 'xyz'];
   async function loadMarkets() {
-    const [a, b] = await Promise.all([info({ type: 'metaAndAssetCtxs' }), info({ type: 'metaAndAssetCtxs', dex: 'xyz' }).catch(() => null)]);
+    const D = await dexes();
+    const got = await Promise.all(D.map(dex => info(dex ? { type: 'metaAndAssetCtxs', dex } : { type: 'metaAndAssetCtxs' }).then(x => [dex, x]).catch(() => [dex, null])));
+    if (!got.find(([d, x]) => d === '' && x)) throw new Error('hl main dex unavailable');
     const rows = [];
-    const add = ([meta, ctx], dex) => meta.universe.forEach((u, i) => {
-      const c = ctx[i]; if (!c || u.isDelisted) return;
-      const px = +c.markPx, prev = +c.prevDayPx; if (!(px > 0)) return;
-      const sym = u.name.includes(':') ? u.name.split(':')[1] : u.name;
-      rows.push({ coin: u.name, sym, dex, name: NAMES[sym] || sym, cat: cat(dex, sym), px, prev, ch: prev ? (px - prev) / prev : 0,
-        vol: +c.dayNtlVlm || 0, oi: (+c.openInterest || 0) * px, fund: +c.funding || 0, lev: u.maxLeverage });
-    });
-    add(a, ''); if (b) add(b, 'xyz');
+    for (const [dex, x] of got) { if (!x || !x[0] || !x[0].universe) continue;
+      const [meta, ctx] = x; meta.universe.forEach((u, i) => {
+        const c = ctx[i]; if (!c || u.isDelisted) return;
+        const px = +c.markPx, prev = +c.prevDayPx; if (!(px > 0)) return;
+        const sym = u.name.includes(':') ? u.name.split(':')[1] : u.name;
+        rows.push({ coin: u.name, sym, dex, dexName: DEXNAME[dex] || dex.toUpperCase(), name: NAMES[sym] || sym, cat: cat(dex, sym), px, prev, ch: prev ? (px - prev) / prev : 0,
+          vol: +c.dayNtlVlm || 0, oi: (+c.openInterest || 0) * px, fund: +c.funding || 0, lev: u.maxLeverage, oracle: +c.oraclePx || 0, premium: +c.premium || 0, szDec: u.szDecimals, iso: !!u.onlyIsolated });
+      }); }
+    LIVE = [...new Set(rows.map(r => r.dex))];
     rows.sort((x, y) => y.vol - x.vol);
     return rows;
   }
   async function mids() {
-    const [a, b] = await Promise.all([info({ type: 'allMids' }), info({ type: 'allMids', dex: 'xyz' }).catch(() => ({}))]);
-    return { ...a, ...b };
+    const all = await Promise.all(LIVE.map(dex => info(dex ? { type: 'allMids', dex } : { type: 'allMids' }).catch(() => ({}))));
+    return Object.assign({}, ...all);
   }
-  const IV = { '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 };
+  const IV = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5, '1w': 6048e5 };
   async function candles(coin, iv = '1h', n = 120) {
     const end = Date.now(); const c = await info({ type: 'candleSnapshot', req: { coin, interval: iv, startTime: end - IV[iv] * n, endTime: end } });
     return c.map(k => ({ t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v }));
   }
-  const book = coin => info({ type: 'l2Book', coin });
+  const book = (coin, nSigFigs) => info(nSigFigs ? { type: 'l2Book', coin, nSigFigs } : { type: 'l2Book', coin });
+  const funding = (coin, days = 7) => info({ type: 'fundingHistory', coin, startTime: Date.now() - days * 864e5 });
   const trades = coin => info({ type: 'recentTrades', coin });
   async function account(user) {
-    const [a, b] = await Promise.all([info({ type: 'clearinghouseState', user }), info({ type: 'clearinghouseState', user, dex: 'xyz' }).catch(() => null)]);
-    const pos = [...(a.assetPositions || []), ...((b && b.assetPositions) || [])].map(p => p.position).filter(p => +p.szi);
-    const value = +a.marginSummary.accountValue + (b ? +b.marginSummary.accountValue : 0);
+    const st = await Promise.all(LIVE.map(dex => info(dex ? { type: 'clearinghouseState', user, dex } : { type: 'clearinghouseState', user }).catch(() => null)));
+    if (!st[0]) throw new Error('account unavailable');
+    const pos = st.flatMap(x => (x && x.assetPositions) || []).map(p => p.position).filter(p => +p.szi);
+    const value = st.reduce((a, x) => a + (x ? +x.marginSummary.accountValue : 0), 0);
     return { value, pos };
   }
   // which stock exchange a HIP-3 stock or index follows, and whether that exchange is open right now
@@ -120,6 +141,8 @@ const M = (() => {
       <div class="drop">${L.map(([k, href, t]) => `<a href="${href}" class="${k === page ? 'on' : ''}">${t}</a>`).join('')}</div>`;
     document.body.prepend(h);
     const mb = h.querySelector('.menu'); mb.addEventListener('click', () => { const o = h.classList.toggle('mopen'); mb.setAttribute('aria-expanded', o); });
+    const shut = () => { h.classList.remove('mopen'); mb.setAttribute('aria-expanded', false); };
+    document.addEventListener('click', e => { if (h.classList.contains('mopen') && !h.contains(e.target)) shut(); }); addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
     const onScroll = () => h.classList.toggle('solid', scrollY > 30 || page !== 'explore'); onScroll(); addEventListener('scroll', onScroll, { passive: true });
   }
   const START = document.body.dataset.page === 'start';
@@ -142,5 +165,5 @@ const M = (() => {
   function progress() { const b = document.createElement('div'); b.className = 'prog'; document.body.append(b);
     const f = () => { const h = document.documentElement.scrollHeight - innerHeight; b.style.transform = `scaleX(${h > 0 ? Math.min(1, scrollY / h) : 0})`; }; f(); addEventListener('scroll', f, { passive: true }); }
   addEventListener('DOMContentLoaded', () => { words(); reveal(); hover(); if (!START) progress(); });
-  return { venue, session, zone, $, $$, esc, RM, info, markets, mids, candles, book, trades, account, top, px, pct, usd, short, cls, roll, countTo, flash, reveal, spark, mark, NAMES };
+  return { venue, session, zone, funding, DEXNAME, $, $$, esc, RM, info, markets, mids, candles, book, trades, account, top, px, pct, usd, short, cls, roll, countTo, flash, reveal, spark, mark, NAMES };
 })();

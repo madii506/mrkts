@@ -1,126 +1,266 @@
-// mrkts terminal: every Hyperliquid market, a live candle chart, the order book, trades, and any trader's positions.
+// mrkts terminal: every perp Hyperliquid lists (all perp dexes), a zoomable chart with moving averages, an order book with
+// grouping, trades, depth, an order ticket priced off the live book, funding history, market info, movers, and any trader's positions.
 (() => {
   const { $, $$, esc, px, pct, usd, short, cls, roll, flash } = M;
   const P = new URLSearchParams(location.search);
-  let ALL = [], SEL = null, IV = '1h', CAT = 'All', Q = '', K = [], HOV = -1, lastTrade = 0;
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
+  let ALL = [], BY = new Map(), SEL = null, R = null;
+  let FAV = store.get('mrkts:fav', ['BTC', 'ETH', 'HYPE', 'SOL', 'xyz:NVDA', 'xyz:GOLD', 'xyz:SP500', 'xyz:TSLA']);
   const ic = r => esc(r.sym.replace(/[^A-Za-z0-9]/g, '').slice(0, 3));
+  const dexTag = r => r.dex ? `<span class="dx">${esc(r.dex)}</span>` : '';
+  const usd2 = v => '$' + (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtSz = v => v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e4 ? (v / 1e3).toFixed(1) + 'K' : v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 4 : v < 1000 ? 2 : 0 });
+  const live = () => !document.hidden;
 
   async function init() {
-    try { ALL = await M.markets(); }
-    catch (e) { $('#list').innerHTML = '<div class="empty">Couldn\'t reach Hyperliquid. Retrying…</div>'; setTimeout(init, 8000); return; }
-    list(); select(P.get('m') && ALL.find(r => r.coin === P.get('m')) ? P.get('m') : 'BTC');
-    if (P.get('a')) { $('#addr').value = P.get('a'); lookup(P.get('a')); }
+    try { ALL = await M.markets(); } catch (e) { $('#hName').textContent = 'Hyperliquid unreachable · retrying'; setTimeout(init, 8000); return; }
+    ALL.forEach(r => { r.mark = r.px; }); BY = new Map(ALL.map(r => [r.coin, r]));
+    FAV = FAV.filter(c => BY.has(c)); strip();
+    $('#pq').placeholder = `Search ${ALL.length} markets: BTC, Nvidia, gold, OpenAI…`;
+    const want = P.get('m'); select(want && BY.has(want) ? want : 'BTC');
+    const a = P.get('a') || store.get('mrkts:addr', ''); if (a) { $('#addr').value = a; if (P.get('a')) lookup(a); }
+    movers();
   }
-  // the market list
-  function shown() { const q = Q.trim().toLowerCase(); return ALL.filter(r => (CAT === 'All' || r.cat === CAT) && (!q || r.sym.toLowerCase().includes(q) || r.name.toLowerCase().includes(q))).slice(0, 150); }
-  function list() {
-    const R = shown();
-    $('#list').innerHTML = R.length ? R.map(r => `<div class="li ${r.coin === SEL ? 'on' : ''}" data-c="${esc(r.coin)}" role="button" tabindex="0"><b>${esc(r.sym)}</b><span class="lp" data-p="${esc(r.coin)}">${px(r.px)}</span><small>${esc(r.name === r.sym ? r.cat : r.name)}</small><span class="lc ${cls(r.ch)}" data-ch="${esc(r.coin)}">${pct(r.ch)}</span></div>`).join('')
-      : '<div class="empty">No market matches that.</div>';
-  }
-  $('#list').addEventListener('click', e => { const li = e.target.closest('.li'); if (li) select(li.dataset.c); });
-  $('#list').addEventListener('keydown', e => { if (e.key === 'Enter') { const li = e.target.closest('.li'); if (li) select(li.dataset.c); } });
-  $('#q').addEventListener('input', e => { Q = e.target.value; list(); });
-  $('#cats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#cats button').forEach(x => x.classList.toggle('on', x === b)); CAT = b.dataset.c; list(); });
-  addEventListener('keydown', e => {
-    if (e.key === '/' && document.activeElement !== $('#q') && document.activeElement !== $('#addr')) { e.preventDefault(); $('#q').focus(); }
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement === $('#q')) { e.preventDefault(); const R = shown(), i = R.findIndex(r => r.coin === SEL); const n = R[Math.max(0, Math.min(R.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n) select(n.coin); }
-  });
 
-  // pick a market: header, chart, book, trades
+  // ---------- favourites ----------
+  function strip() {
+    $('#strip').innerHTML = FAV.map(c => BY.get(c)).filter(Boolean).map((r, i) => `<a href="?m=${encodeURIComponent(r.coin)}" data-c="${esc(r.coin)}" class="${r.coin === SEL ? 'on' : ''}" style="animation-delay:${i * 35}ms"><b>${esc(r.sym)}</b><span data-p="${esc(r.coin)}">${px(r.px)}</span><span class="${cls(r.ch)}" data-ch="${esc(r.coin)}">${pct(r.ch)}</span></a>`).join('')
+      + '<a href="#" class="add" data-add="1">+ Add markets</a>';
+  }
+  $('#strip').addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); if (a.dataset.add) openPk('All'); else select(a.dataset.c); });
+  function favBtn() { const on = FAV.includes(SEL), b = $('#fav'); b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Remove from favourites' : 'Add to favourites'); }
+  function toggleFav(c) { if (!c) return; const i = FAV.indexOf(c); if (i >= 0) FAV.splice(i, 1); else FAV.push(c); store.set('mrkts:fav', FAV); strip(); favBtn(); if (!$('#pk').hidden) { cats(); pkRender(); } }
+  $('#fav').addEventListener('click', () => { toggleFav(SEL); const b = $('#fav'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); });
+
+  // ---------- pick a market ----------
   function select(coin) {
-    const r = ALL.find(x => x.coin === coin); if (!r) return; SEL = coin;
-    $$('.li').forEach(li => li.classList.toggle('on', li.dataset.c === coin));
-    const on = $(`.li[data-c="${CSS.escape(coin)}"]`); if (on) on.scrollIntoView({ block: 'nearest' });
-    $('#hIc').textContent = r.sym.replace(/[^A-Za-z0-9]/g, '').slice(0, 3); $('#hName').textContent = r.name; $('#hSym').textContent = r.sym + ' · ' + r.cat.toUpperCase() + (r.dex ? ' · HIP-3' : ' · PERP');
-    $('#hPx').textContent = px(r.px); $('#hPx').dataset.rt = px(r.px); head(r);
-    $('#hTrade').href = 'https://app.hyperliquid.xyz/trade/' + encodeURIComponent(coin);
+    const r = BY.get(coin); if (!r) return; SEL = coin; R = r;
+    $('#hIc').textContent = r.sym.replace(/[^A-Za-z0-9]/g, '').slice(0, 3); $('#hName').textContent = r.name;
+    $('#hSym').textContent = `${r.sym} · ${r.cat.toUpperCase()} · ${r.dex ? r.dexName.toUpperCase() + ' HIP-3' : 'PERP'}`;
+    const p = $('#hPx'); p.textContent = px(r.px); p.dataset.rt = px(r.px);
+    $('#hHi').textContent = '—'; $('#hLo').textContent = '—'; head(); favBtn(); $$('#strip a').forEach(a => a.classList.toggle('on', a.dataset.c === coin));
     document.title = 'mrkts · ' + r.sym;
     history.replaceState(null, '', '?m=' + encodeURIComponent(coin) + (P.get('a') ? '&a=' + P.get('a') : ''));
-    K = []; draw(); loadCandles(); book(); trades(true);
+    const L = $('#tLv'); L.max = r.lev; if (+L.value > r.lev || !L.dataset.touched) L.value = Math.min(10, r.lev);
+    $('#tPx').value = +r.px.toPrecision(6); BOOK = null; K = []; view.n = 0; view.end = 0; HOV.j = -1;
+    draw(); loadCandles(); day(); bookNow(); tradesNow(true); ticket(); info(); if (BPV === 'fund') fundTab();
   }
   // for stocks and indices: is the exchange behind it open? This market is, either way.
   function hours(r) { const el = $('#hHrs'), k = M.venue(r); el.hidden = !k; if (!k) return; const S = M.session(k);
     el.classList.toggle('open', S.open); $('span', el).textContent = (S.open ? k + ' open' : k + ' closed') + ' · trades here 24/7'; el.title = S.name + (S.open ? ' is in regular hours right now.' : ' is closed right now. This market still trades.'); }
-  setInterval(() => { const r = ALL.find(x => x.coin === SEL); if (r) hours(r); }, 30000);
-  function head(r) {
-    hours(r);
+  function head() { const r = R; if (!r) return; hours(r);
     const c = $('#hCh'); c.textContent = pct(r.ch); c.className = 'mono ' + cls(r.ch);
-    $('#hVol').textContent = usd(r.vol); $('#hOi').textContent = usd(r.oi); $('#hFund').textContent = (r.fund * 100).toFixed(4) + '%'; $('#hLev').textContent = r.lev + '×';
-  }
-  $('#iv').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#iv button').forEach(x => x.classList.toggle('on', x === b)); IV = b.dataset.i; K = []; draw(); loadCandles(); });
-  async function loadCandles() {
-    const coin = SEL; $('#cload').style.opacity = 1; $('#cload').textContent = 'Loading chart…';
-    try { const k = await M.candles(coin, IV, 140); if (coin !== SEL) return; K = k; $('#cload').style.opacity = K.length ? 0 : 1; if (!K.length) $('#cload').textContent = 'No candles for this market yet.'; draw(); }
-    catch (e) { $('#cload').textContent = 'Couldn\'t load the chart. Retrying…'; setTimeout(() => { if (coin === SEL) loadCandles(); }, 5000); }
-  }
+    $('#hMark').textContent = px(r.mark); $('#hOra').textContent = r.oracle ? px(r.oracle) : '—';
+    $('#hVol').textContent = usd(r.vol); $('#hOi').textContent = usd(r.oi);
+    const f = $('#hFund'); f.textContent = (r.fund * 100).toFixed(4) + '%'; f.className = 'mono ' + cls(r.fund); $('#hLev').textContent = r.lev + '×'; }
+  function countdown() { const n = new Date(), s = 3600 - (n.getUTCMinutes() * 60 + n.getUTCSeconds()); $('#hCd').textContent = 'next in ' + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+  countdown(); setInterval(countdown, 1000); setInterval(() => { if (R) hours(R); }, 30000);
+  async function day() { const c = SEL; try { const k = await M.candles(c, '1h', 24); if (c !== SEL || !k.length) return; R.hi = Math.max(...k.map(x => x.h)); R.lo = Math.min(...k.map(x => x.l)); $('#hHi').textContent = px(R.hi); $('#hLo').textContent = px(R.lo); } catch (e) { } }
 
-  // the chart: candles, volume, last price, crosshair
+  // ---------- the chart ----------
+  let K = [], IV = '1h', TYPE = 'candles', MA20 = [], MA50 = [], geo = null, drag = null;
+  const IND = { ma20: true, ma50: false, vol: true }, view = { n: 0, end: 0 }, HOV = { j: -1, y: -1 };
+  const CN = { '1m': 720, '5m': 600, '15m': 600, '1h': 600, '4h': 500, '1d': 500, '1w': 300 };
   const cv = $('#cv'), g = cv.getContext('2d');
+  function sma(n) { const o = new Array(K.length).fill(null); let s = 0; for (let i = 0; i < K.length; i++) { s += K[i].c; if (i >= n) s -= K[i - n].c; if (i >= n - 1) o[i] = s / n; } return o; }
+  async function loadCandles() {
+    const coin = SEL, iv = IV; $('#cload').style.opacity = 1; $('#cload').textContent = 'Loading chart…';
+    try { const k = await M.candles(coin, iv, CN[iv]); if (coin !== SEL || iv !== IV) return; K = k; view.n = Math.min(K.length, 140); view.end = 0; MA20 = sma(20); MA50 = sma(50);
+      $('#cload').style.opacity = K.length ? 0 : 1; if (!K.length) $('#cload').textContent = 'No candles for this market yet.'; draw(); }
+    catch (e) { $('#cload').textContent = 'Couldn\'t load the chart. Retrying…'; setTimeout(() => { if (coin === SEL && iv === IV) loadCandles(); }, 5000); }
+  }
+  async function tailCandles() { const coin = SEL, iv = IV; if (!K.length) return;
+    try { const k = await M.candles(coin, iv, 3); if (coin !== SEL || iv !== IV) return;
+      for (const c of k) { const i = K.findIndex(x => x.t === c.t); if (i >= 0) K[i] = c; else if (c.t > K[K.length - 1].t) K.push(c); }
+      MA20 = sma(20); MA50 = sma(50); draw(); } catch (e) { } }
+  function nice(lo, hi, n) { const raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p, st = (m < 1.5 ? 1 : m < 2.25 ? 2 : m < 3.5 ? 2.5 : m < 7.5 ? 5 : 10) * p, out = [];
+    for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) out.push(v); return out; }
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const tlab = t => IV === '1d' || IV === '1w' ? MON[t.getUTCMonth()] + ' ' + t.getUTCDate() : IV === '4h' ? (t.getUTCMonth() + 1) + '/' + t.getUTCDate() + ' ' + String(t.getUTCHours()).padStart(2, '0') + 'h' : t.toISOString().slice(11, 16);
+  const tlong = t => MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + (IV === '1d' || IV === '1w' ? ' ' + t.getUTCFullYear() : ' ' + t.toISOString().slice(11, 16) + ' UTC');
   function draw() {
     const d = Math.min(devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
-    cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
-    const R = 70, T = 14, PH = H * .76, VH = H * .16, VT = H - VH - 22;
-    g.strokeStyle = '#151d2f'; g.lineWidth = 1; g.font = '11px JBM, monospace'; g.fillStyle = '#5c6782';
-    if (!K.length) return;
-    const hi = Math.max(...K.map(k => k.h)), lo = Math.min(...K.map(k => k.l)), pad = (hi - lo) * .06 || hi * .01, top = hi + pad, bot = lo - pad;
-    const y = v => T + (top - v) / (top - bot) * (PH - T), n = K.length, cw = (W - R - 8) / n, vmax = Math.max(...K.map(k => k.v)) || 1;
-    for (let i = 0; i <= 5; i++) { const v = bot + (top - bot) * i / 5, yy = y(v); g.beginPath(); g.moveTo(0, yy + .5); g.lineTo(W - R, yy + .5); g.stroke(); g.fillText(px(v), W - R + 8, yy + 4); }
-    const step = Math.max(1, Math.round(n / 6));
-    for (let i = 0; i < n; i += step) { const t = new Date(K[i].t), lab = IV === '1d' ? t.toISOString().slice(5, 10) : t.toISOString().slice(11, 16); g.fillText(lab, 4 + i * cw, H - 6); }
-    K.forEach((k, i) => { const x = 4 + i * cw + cw / 2, up = k.c >= k.o, col = up ? '#45e6a0' : '#ff6b78';
-      g.fillStyle = up ? 'rgba(69,230,160,.25)' : 'rgba(255,107,120,.25)'; const vh = k.v / vmax * VH; g.fillRect(x - cw * .35, VT + VH - vh, cw * .7, vh);
-      g.strokeStyle = col; g.beginPath(); g.moveTo(x + .5, y(k.h)); g.lineTo(x + .5, y(k.l)); g.stroke();
-      g.fillStyle = col; const b0 = y(Math.max(k.o, k.c)), b1 = y(Math.min(k.o, k.c)); g.fillRect(x - Math.max(1, cw * .32), b0, Math.max(2, cw * .64), Math.max(1, b1 - b0)); });
-    const last = K[n - 1], ly = y(last.c), up = last.c >= last.o;
-    g.setLineDash([3, 4]); g.strokeStyle = up ? '#45e6a0' : '#ff6b78'; g.beginPath(); g.moveTo(0, ly); g.lineTo(W - R, ly); g.stroke(); g.setLineDash([]);
-    g.fillStyle = up ? '#45e6a0' : '#ff6b78'; g.fillRect(W - R + 2, ly - 10, R - 4, 20); g.fillStyle = '#04140c'; g.fillText(px(last.c), W - R + 7, ly + 4);
-    const h = HOV >= 0 && HOV < n ? K[HOV] : last;
-    if (HOV >= 0 && HOV < n) { const x = 4 + HOV * cw + cw / 2; g.strokeStyle = 'rgba(233,238,246,.25)'; g.beginPath(); g.moveTo(x + .5, T); g.lineTo(x + .5, H - 20); g.stroke(); }
-    $('#ohlc').innerHTML = `O <b>${px(h.o)}</b>H <b>${px(h.h)}</b>L <b>${px(h.l)}</b>C <b class="${h.c >= h.o ? 'up' : 'dn'}">${px(h.c)}</b>`;
+    if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); if (!K.length) { geo = null; ohlc(null); return; }
+    const RW = 74, B = 24, T = 10, VH = IND.vol ? (H - B - T) * .16 : 0, PH = H - B - T - VH - (IND.vol ? 6 : 0);
+    const n = Math.max(12, Math.min(K.length, Math.round(view.n || 140))); view.n = n; view.end = Math.max(0, Math.min(K.length - n, view.end));
+    const i1 = K.length - Math.round(view.end), i0 = Math.max(0, i1 - n), S = K.slice(i0, i1), cw = (W - RW - 8) / n;
+    let hi = -Infinity, lo = Infinity, vm = 0;
+    S.forEach((k, j) => { hi = Math.max(hi, k.h); lo = Math.min(lo, k.l); vm = Math.max(vm, k.v); if (IND.ma20 && MA20[i0 + j] != null) { hi = Math.max(hi, MA20[i0 + j]); lo = Math.min(lo, MA20[i0 + j]); } if (IND.ma50 && MA50[i0 + j] != null) { hi = Math.max(hi, MA50[i0 + j]); lo = Math.min(lo, MA50[i0 + j]); } });
+    const pad = (hi - lo) * .07 || hi * .01; hi += pad; lo -= pad;
+    const y = v => T + (hi - v) / (hi - lo) * PH, X = j => 4 + j * cw + cw / 2;
+    geo = { i0, S, cw, T, PH, RW, hi, lo };
+    g.font = '11px JBM, ui-monospace, monospace'; g.lineWidth = 1; g.textBaseline = 'middle';
+    for (const v of nice(lo, hi, Math.max(3, Math.floor(PH / 64)))) { const yy = Math.round(y(v)) + .5; g.strokeStyle = '#121a2b'; g.beginPath(); g.moveTo(0, yy); g.lineTo(W - RW, yy); g.stroke(); g.fillStyle = '#5c6782'; g.fillText(px(v), W - RW + 8, yy); }
+    g.textBaseline = 'alphabetic'; const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((W - RW) / 96))));
+    S.forEach((k, j) => { if ((i0 + j) % every) return; g.fillStyle = '#5c6782'; const lab = tlab(new Date(k.t)); g.fillText(lab, X(j) - g.measureText(lab).width / 2, H - 7); });
+    if (IND.vol) { const vt = T + PH + 6; S.forEach((k, j) => { const vh = vm ? k.v / vm * VH : 0; g.fillStyle = k.c >= k.o ? 'rgba(69,230,160,.22)' : 'rgba(255,107,120,.22)'; g.fillRect(X(j) - cw * .34, vt + VH - vh, Math.max(1, cw * .68), vh); }); }
+    if (TYPE === 'line') { g.beginPath(); S.forEach((k, j) => j ? g.lineTo(X(j), y(k.c)) : g.moveTo(X(j), y(k.c))); g.strokeStyle = '#45e6a0'; g.lineWidth = 1.7; g.stroke();
+      g.lineTo(X(S.length - 1), T + PH); g.lineTo(X(0), T + PH); g.closePath(); g.fillStyle = 'rgba(69,230,160,.07)'; g.fill(); g.lineWidth = 1; }
+    else S.forEach((k, j) => { const x = X(j), up = k.c >= k.o, col = up ? '#45e6a0' : '#ff6b78', bw = Math.max(1, cw * .64), b0 = y(Math.max(k.o, k.c)), b1 = y(Math.min(k.o, k.c));
+      g.strokeStyle = col; g.beginPath(); g.moveTo(Math.round(x) + .5, y(k.h)); g.lineTo(Math.round(x) + .5, y(k.l)); g.stroke(); g.fillStyle = col; g.fillRect(x - bw / 2, b0, bw, Math.max(1, b1 - b0)); });
+    const ma = (A, col) => { g.beginPath(); let on = false; S.forEach((_, j) => { const v = A[i0 + j]; if (v == null) return; on ? g.lineTo(X(j), y(v)) : g.moveTo(X(j), y(v)); on = true; }); g.strokeStyle = col; g.lineWidth = 1.4; g.stroke(); g.lineWidth = 1; };
+    if (IND.ma50) ma(MA50, '#7fa3ff'); if (IND.ma20) ma(MA20, '#f2c94c');
+    const last = K[K.length - 1], up = R ? R.ch >= 0 : last.c >= last.o, ly = Math.round(y(last.c)) + .5;
+    if (ly > T && ly < T + PH) { g.setLineDash([3, 4]); g.strokeStyle = up ? 'rgba(69,230,160,.65)' : 'rgba(255,107,120,.65)'; g.beginPath(); g.moveTo(0, ly); g.lineTo(W - RW, ly); g.stroke(); g.setLineDash([]); }
+    const lc = Math.max(T + 10, Math.min(T + PH - 10, ly)); g.textBaseline = 'middle'; g.fillStyle = up ? '#45e6a0' : '#ff6b78'; g.fillRect(W - RW + 2, lc - 10, RW - 4, 20); g.fillStyle = up ? '#04140c' : '#1d0508'; g.fillText(px(last.c), W - RW + 7, lc);
+    if (HOV.j >= 0 && HOV.j < S.length) { const x = Math.round(X(HOV.j)) + .5; g.strokeStyle = 'rgba(233,238,246,.25)'; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke();
+      if (HOV.y > T && HOV.y < T + PH) { const hy = Math.round(HOV.y) + .5, v = hi - (HOV.y - T) / PH * (hi - lo); g.beginPath(); g.moveTo(0, hy); g.lineTo(W - RW, hy); g.stroke(); g.setLineDash([]); g.fillStyle = '#26314a'; g.fillRect(W - RW + 2, hy - 10, RW - 4, 20); g.fillStyle = '#e9eef6'; g.fillText(px(v), W - RW + 7, hy); }
+      g.setLineDash([]); const lab = tlong(new Date(S[HOV.j].t)), tw = g.measureText(lab).width + 14, tx = Math.min(W - RW - tw, Math.max(0, x - tw / 2)); g.fillStyle = '#26314a'; g.fillRect(tx, H - B + 2, tw, 19); g.fillStyle = '#e9eef6'; g.fillText(lab, tx + 7, H - B + 12); }
+    ohlc(HOV.j >= 0 && HOV.j < S.length ? [S[HOV.j], i0 + HOV.j] : [last, K.length - 1]);
   }
-  cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(), n = K.length; if (!n) return; HOV = Math.floor((e.clientX - r.left - 4) / ((r.width - 78) / n)); draw(); });
-  cv.addEventListener('mouseleave', () => { HOV = -1; draw(); });
-  addEventListener('resize', () => draw());
+  function ohlc(a) { const el = $('#ohlc'); if (!a) { el.innerHTML = ''; return; } const [k, i] = a, ch = k.o ? (k.c - k.o) / k.o : 0;
+    el.innerHTML = `O<b>${px(k.o)}</b>H<b>${px(k.h)}</b>L<b>${px(k.l)}</b>C<b class="${cls(k.c - k.o)}">${px(k.c)}</b><span class="${cls(ch)}">${pct(ch)}</span>` + (IND.ma20 && MA20[i] != null ? `  <span style="color:#f2c94c">MA20</span><b>${px(MA20[i])}</b>` : '') + (IND.ma50 && MA50[i] != null ? `<span style="color:#7fa3ff">MA50</span><b>${px(MA50[i])}</b>` : ''); }
+  cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left;
+    if (drag && geo) { view.end = drag.end + (x - drag.x) / geo.cw; draw(); return; } if (!geo) return; HOV.j = Math.floor((x - 4) / geo.cw); HOV.y = e.clientY - r.top; draw(); });
+  cv.addEventListener('pointerleave', () => { if (!drag) { HOV.j = -1; draw(); } });
+  cv.addEventListener('pointerdown', e => { if (!geo) return; drag = { x: e.clientX - cv.getBoundingClientRect().left, end: view.end }; try { cv.setPointerCapture(e.pointerId); } catch (_) { } cv.classList.add('drag'); });
+  const endDrag = () => { if (drag) { drag = null; cv.classList.remove('drag'); } }; addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
+  cv.addEventListener('wheel', e => { if (!K.length) return; e.preventDefault(); view.n = Math.max(12, Math.min(K.length, view.n * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); draw(); }, { passive: false });
+  cv.addEventListener('dblclick', () => { view.n = Math.min(K.length, 140); view.end = 0; draw(); });
+  $('#iv').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#iv button').forEach(x => x.classList.toggle('on', x === b)); IV = b.dataset.i; K = []; draw(); loadCandles(); });
+  $('#ct').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#ct button').forEach(x => x.classList.toggle('on', x === b)); TYPE = b.dataset.t; draw(); });
+  $('#ind').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; IND[b.dataset.k] = !IND[b.dataset.k]; b.classList.toggle('on', IND[b.dataset.k]); draw(); });
 
-  // order book and trades
-  async function book() {
-    const coin = SEL; try { const b = await M.book(coin); if (coin !== SEL) return; const [bids, asks] = b.levels; const N = 11;
-      const A = asks.slice(0, N), Bd = bids.slice(0, N); let ca = 0, cb = 0; const ta = A.map(l => ca += +l.sz), tb = Bd.map(l => cb += +l.sz), mx = Math.max(ca, cb) || 1;
-      const row = (l, t) => `<div class="lr"><i style="width:${(t / mx * 100).toFixed(1)}%"></i><span>${px(+l.px)}</span><span class="r">${(+l.sz).toLocaleString('en-US', { maximumFractionDigits: 3 })}</span><span class="r mu">${t.toLocaleString('en-US', { maximumFractionDigits: 2 })}</span></div>`;
-      $('#asks').innerHTML = A.map((l, i) => row(l, ta[i])).reverse().join(''); $('#bids').innerHTML = Bd.map((l, i) => row(l, tb[i])).join('');
-      if (A[0] && Bd[0]) { const s = +A[0].px - +Bd[0].px, mid = (+A[0].px + +Bd[0].px) / 2; $('#spread').innerHTML = `<span>Spread ${px(s)}</span><span>${(s / mid * 1e4).toFixed(2)} bps</span>`; }
-    } catch (e) { $('#spread').textContent = 'Book unavailable, retrying…'; }
-  }
-  async function trades(reset) {
-    const coin = SEL; try { const t = await M.trades(coin); if (coin !== SEL) return; if (reset) lastTrade = 0;
-      const T = t.slice(0, 26); $('#trades').innerHTML = T.map(x => `<div class="lr" style="${x.time > lastTrade && lastTrade ? '' : 'animation:none'}"><span class="${x.side === 'B' ? 'up' : 'dn'}">${px(+x.px)}</span><span class="r">${(+x.sz).toLocaleString('en-US', { maximumFractionDigits: 3 })}</span><span class="r mu">${new Date(x.time).toISOString().slice(11, 19)}</span></div>`).join('');
-      lastTrade = Math.max(lastTrade, ...T.map(x => x.time)); $('#tCount').textContent = 'last ' + T.length;
-    } catch (e) { }
-  }
-  // live: prices every 4 s, book every 2.5 s, trades every 3 s
-  async function poll() {
-    try { const mid = await M.mids(); for (const r of ALL) { const v = +mid[r.coin]; if (!(v > 0) || v === r.px) continue; const dir = v - r.px; r.px = v; r.ch = r.prev ? (v - r.prev) / r.prev : r.ch;
-      const lp = $(`[data-p="${CSS.escape(r.coin)}"]`); if (lp) roll(lp, px(v)); const lc = $(`[data-ch="${CSS.escape(r.coin)}"]`); if (lc) { lc.textContent = pct(r.ch); lc.className = 'lc ' + cls(r.ch); }
-      if (r.coin === SEL) { roll($('#hPx'), px(v)); flash($('#hPx'), dir); head(r); const k = K[K.length - 1]; if (k) { k.c = v; k.h = Math.max(k.h, v); k.l = Math.min(k.l, v); draw(); } } } } catch (e) { }
-  }
-  setInterval(() => { if (!document.hidden && SEL) poll(); }, 4000);
-  setInterval(() => { if (!document.hidden && SEL) book(); }, 2500);
-  setInterval(() => { if (!document.hidden && SEL) trades(); }, 3000);
+  // ---------- order book, trades, depth ----------
+  let BOOK = null, GRP = 0, BV = 'book';
+  async function bookNow() { const coin = SEL, gp = GRP; try { const b = await M.book(coin, gp || undefined); if (coin !== SEL || gp !== GRP || !b || !b.levels) return; BOOK = b; renderBook(); depth(); ticket(); } catch (e) { $('#spread').textContent = 'Book unavailable, retrying…'; } }
+  function fill(el, lv, rev, tot, mx, avg) { const N = lv.length;
+    while (el.children.length < N) { const d = document.createElement('div'); d.className = 'lr'; d.innerHTML = '<i></i><span></span><span class="r"></span><span class="r mu"></span>'; el.append(d); }
+    while (el.children.length > N) el.lastChild.remove();
+    [...el.children].forEach((d, j) => { const i = rev ? N - 1 - j : j, l = lv[i]; d.dataset.px = l.px; d.children[0].style.width = (tot[i] / mx * 100).toFixed(1) + '%'; d.children[1].textContent = px(+l.px); d.children[2].textContent = fmtSz(+l.sz); d.children[3].textContent = fmtSz(tot[i]); d.classList.toggle('big', +l.sz > avg * 3); }); }
+  function renderBook() { if (!BOOK || BV !== 'book') return; const [bids, asks] = BOOK.levels, room = Math.floor(($('#asks').clientHeight || 220) / 21), N = Math.max(4, Math.min(20, room));
+    const A = asks.slice(0, N), Bd = bids.slice(0, N); let ca = 0, cb = 0; const ta = A.map(l => ca += +l.sz), tb = Bd.map(l => cb += +l.sz), mx = Math.max(ca, cb) || 1, avg = (ca + cb) / Math.max(1, A.length + Bd.length);
+    fill($('#asks'), A, true, ta, mx, avg); fill($('#bids'), Bd, false, tb, mx, avg);
+    if (A[0] && Bd[0]) { const a = +A[0].px, b = +Bd[0].px, mid = (a + b) / 2; $('#spread').innerHTML = `<b>${px(mid)}</b><span>spread ${px(a - b)} · ${((a - b) / mid * 1e4).toFixed(2)} bps</span>`; }
+    const bn = Bd.reduce((s, l) => s + +l.sz * +l.px, 0), an = A.reduce((s, l) => s + +l.sz * +l.px, 0), sh = bn + an ? bn / (bn + an) : .5;
+    $('#imbI').style.width = (sh * 100).toFixed(1) + '%'; $('#imbB').textContent = 'Bids ' + Math.round(sh * 100) + '%'; $('#imbA').textContent = Math.round((1 - sh) * 100) + '% asks'; }
+  $('#grp').addEventListener('change', e => { GRP = +e.target.value; bookNow(); });
+  ['#asks', '#bids'].forEach(s => $(s).addEventListener('click', e => { const d = e.target.closest('.lr'); if (d && d.dataset.px) setLimit(+d.dataset.px); }));
+  $('#bt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; BV = b.dataset.v; $$('#bt button').forEach(x => x.classList.toggle('on', x === b)); $$('.bkv').forEach(v => v.hidden = v.dataset.v !== BV); renderBook(); depth(); if (BV === 'trades') tradesNow(); });
+  let lastT = 0;
+  async function tradesNow(reset) { const coin = SEL; try { const t = await M.trades(coin); if (coin !== SEL) return; if (reset) lastT = 0;
+    const T = t.slice(0, 40), vs = T.map(x => +x.px * +x.sz), mx = Math.max(...vs, 1);
+    $('#trades').innerHTML = T.map((x, i) => `<div class="lr ${vs[i] >= 1e5 ? 'wh' : ''}" style="${lastT && x.time > lastT ? '' : 'animation:none'}"><i style="width:${(vs[i] / mx * 100).toFixed(1)}%;background:${x.side === 'B' ? 'var(--up)' : 'var(--dn)'}"></i><span class="${x.side === 'B' ? 'up' : 'dn'}">${px(+x.px)}</span><span class="r">${fmtSz(+x.sz)}</span><span class="r mu">${new Date(x.time).toISOString().slice(11, 19)}</span></div>`).join('');
+    lastT = Math.max(lastT, ...T.map(x => x.time)); const all = vs.reduce((a, v) => a + v, 0), buy = T.reduce((a, x, i) => a + (x.side === 'B' ? vs[i] : 0), 0);
+    $('#tSum').innerHTML = `<span>Last ${T.length} trades · ${usd(all)}</span><span class="up">${all ? Math.round(buy / all * 100) : 50}% buys</span>`; } catch (e) { } }
+  const dcv = $('#dcv'), dg = dcv.getContext('2d');
+  function depth() { if (!BOOK || BV !== 'depth') return; const d = Math.min(devicePixelRatio || 1, 2), W = dcv.clientWidth, H = dcv.clientHeight; if (!W || !H) return;
+    dcv.width = W * d; dcv.height = H * d; dg.setTransform(d, 0, 0, d, 0, 0); dg.clearRect(0, 0, W, H);
+    const [bids, asks] = BOOK.levels; if (!bids.length || !asks.length) return; let cb = 0, ca = 0; const B2 = bids.map(l => [+l.px, cb += +l.sz]), A2 = asks.map(l => [+l.px, ca += +l.sz]);
+    const lo = B2[B2.length - 1][0], hi = A2[A2.length - 1][0], mx = Math.max(cb, ca) || 1, X = p => 8 + (p - lo) / (hi - lo || 1) * (W - 16), Y = v => H - 18 - v / mx * (H - 34);
+    const area = (P, col, fillc) => { dg.beginPath(); dg.moveTo(X(P[0][0]), H - 18); P.forEach(([p, v], i) => { if (i) dg.lineTo(X(p), Y(P[i - 1][1])); dg.lineTo(X(p), Y(v)); }); dg.lineTo(X(P[P.length - 1][0]), H - 18); dg.closePath(); dg.fillStyle = fillc; dg.fill(); dg.strokeStyle = col; dg.lineWidth = 1.5; dg.stroke(); };
+    area(B2, '#45e6a0', 'rgba(69,230,160,.14)'); area(A2, '#ff6b78', 'rgba(255,107,120,.14)');
+    dg.font = '10.5px JBM, monospace'; dg.fillStyle = '#5c6782'; dg.fillText(px(lo), 8, H - 4); const ht = px(hi); dg.fillText(ht, W - 8 - dg.measureText(ht).width, H - 4);
+    $('#dMid').textContent = 'mid ' + px((+bids[0].px + +asks[0].px) / 2); }
 
-  // any trader's positions
+  // ---------- order ticket ----------
+  let SIDE = 'long', OT = 'market';
+  function setSide(s) { SIDE = s; $$('#sd button').forEach(b => b.classList.toggle('on', b.dataset.s === s)); ticket(); }
+  function setLimit(v) { OT = 'limit'; $$('#ot button').forEach(b => b.classList.toggle('on', b.dataset.o === 'limit')); $('.lim').hidden = false; if (v) $('#tPx').value = v; ticket(); }
+  $('#sd').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSide(b.dataset.s); });
+  $('#ot').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; OT = b.dataset.o; $$('#ot button').forEach(x => x.classList.toggle('on', x === b)); $('.lim').hidden = OT !== 'limit'; ticket(); });
+  $('#qs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#tSz').value = b.dataset.v; ticket(); });
+  ['#tSz', '#tPx'].forEach(s => $(s).addEventListener('input', ticket));
+  $('#tLv').addEventListener('input', e => { e.target.dataset.touched = 1; ticket(); });
+  function ticket() { const r = R; if (!r) return; const S = Math.max(0, +$('#tSz').value || 0), L = Math.max(1, Math.min(r.lev, +$('#tLv').value || 1)); $('#tLvV').textContent = L + '×';
+    const lv = BOOK && BOOK.levels, mid = lv && lv[0][0] && lv[1][0] ? (+lv[0][0].px + +lv[1][0].px) / 2 : r.px; let fp = mid, imp = 0, deep = false;
+    if (OT === 'market' && lv && S) { const side = SIDE === 'long' ? lv[1] : lv[0], need = S / mid; let got = 0, cost = 0;
+      for (const l of side) { const q = Math.min(need - got, +l.sz); got += q; cost += q * +l.px; if (got >= need * .999999) break; }
+      deep = got < need * .999999; fp = got ? cost / got : mid; imp = (fp - mid) / mid * (SIDE === 'long' ? 1 : -1); }
+    if (OT === 'limit') fp = +$('#tPx').value || mid;
+    const mmr = .5 / r.lev, liq = SIDE === 'long' ? fp * (1 - (1 / L - mmr)) : fp * (1 + (1 / L - mmr)), rate = OT === 'market' ? .00045 : .00015, fundH = S * r.fund * (SIDE === 'long' ? -1 : 1);
+    $('#oQty').textContent = S && fp ? (S / fp).toLocaleString('en-US', { maximumFractionDigits: Math.min(6, r.szDec != null ? r.szDec : 4) }) + ' ' + r.sym : '—';
+    $('#oFillL').textContent = OT === 'market' ? 'Est. fill price' : 'Limit price'; $('#oFill').textContent = px(fp);
+    $('#oSlip').textContent = OT !== 'market' ? 'none, it rests on the book' : deep ? 'beyond the top 20 levels' : (imp * 100).toFixed(3) + '%';
+    $('#oMg').textContent = usd2(S / L); $('#oLiq').textContent = L <= 1 && SIDE === 'long' ? 'none at 1×' : px(liq);
+    $('#oFee').textContent = usd2(S * rate) + ' · ' + (rate * 100).toFixed(3) + '%';
+    const of = $('#oFund'); of.textContent = (fundH >= 0 ? '+' : '−') + usd2(Math.abs(fundH)) + (fundH >= 0 ? ' to you' : ' you pay'); of.className = 'mono ' + cls(fundH);
+    const go = $('#tGo'); go.href = 'https://app.hyperliquid.xyz/trade/' + encodeURIComponent(r.coin); go.innerHTML = `${SIDE === 'long' ? 'Long' : 'Short'} ${esc(r.sym)} on Hyperliquid <span class="ar">↗</span>`; go.classList.toggle('short', SIDE === 'short');
+    $('.tkn').textContent = 'You place the order on Hyperliquid, from your own account. Estimates use the live order book and the base fee tier' + (r.dex ? '; HIP-3 markets can charge more.' : '.'); }
+
+  // ---------- bottom panel: positions, funding, market info, movers ----------
+  let BPV = 'pos';
+  $('#bpt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; BPV = b.dataset.v; $$('#bpt button').forEach(x => x.classList.toggle('on', x === b)); $$('.bpv').forEach(v => v.hidden = v.dataset.v !== BPV); if (BPV === 'fund') fundTab(); if (BPV === 'mov') movers(); if (BPV === 'info') info(); });
+  let FH = [];
+  async function fundTab() { const coin = SEL; $('#fst').innerHTML = '<div><small>Loading funding history…</small><b>—</b></div>';
+    try { const h = await M.funding(coin, 7); if (coin !== SEL) return; FH = (Array.isArray(h) ? h : []).map(x => ({ t: x.time, r: +x.fundingRate })); } catch (e) { FH = []; }
+    if (!FH.length) { $('#fst').innerHTML = '<div><small>No funding history for this market yet.</small><b>—</b></div>'; fdraw(); return; }
+    const last = FH[FH.length - 1].r, d1 = FH.filter(x => x.t > Date.now() - 864e5), av = a => a.reduce((s, x) => s + x.r, 0) / (a.length || 1), sum = FH.reduce((s, x) => s + x.r, 0), f = v => (v * 100).toFixed(4) + '%';
+    $('#fst').innerHTML = [['Now, per hour', f(last), last], ['24h average', f(av(d1)), av(d1)], ['7-day average', f(av(FH)), av(FH)], ['7 days, added up', (sum * 100).toFixed(3) + '%', sum], ['Yearly at the 7-day pace', (av(FH) * 24 * 365 * 100).toFixed(1) + '%', av(FH)]]
+      .map(([a, b, v]) => `<div><small>${a}</small><b class="${cls(v)}">${b}</b></div>`).join(''); fdraw(); }
+  const fcv = $('#fcv'), fg = fcv.getContext('2d');
+  function fdraw() { const d = Math.min(devicePixelRatio || 1, 2), W = fcv.clientWidth, H = fcv.clientHeight; if (!W || !H) return; fcv.width = W * d; fcv.height = H * d; fg.setTransform(d, 0, 0, d, 0, 0); fg.clearRect(0, 0, W, H); if (!FH.length) return;
+    const mx = Math.max(...FH.map(x => Math.abs(x.r)), 1e-9), z = H / 2, bw = W / FH.length; fg.strokeStyle = '#26314a'; fg.beginPath(); fg.moveTo(0, z + .5); fg.lineTo(W, z + .5); fg.stroke();
+    FH.forEach((x, i) => { const h = x.r / mx * (H / 2 - 8); fg.fillStyle = x.r >= 0 ? 'rgba(69,230,160,.75)' : 'rgba(255,107,120,.75)'; fg.fillRect(i * bw + .5, h >= 0 ? z - h : z, Math.max(1, bw - 1), Math.abs(h)); });
+    fg.font = '10.5px JBM, monospace'; fg.fillStyle = '#5c6782'; fg.fillText('+' + (mx * 100).toFixed(4) + '%', 4, 12); fg.fillText('−' + (mx * 100).toFixed(4) + '%', 4, H - 4); }
+  function info() { const r = R; if (!r) return; const prem = r.oracle ? (r.mark - r.oracle) / r.oracle : 0;
+    const F = [['Market', r.coin], ['Name', r.name], ['Venue', r.dex ? r.dexName + ' (HIP-3 dex “' + r.dex + '”)' : 'Hyperliquid main perps'], ['Category', r.cat], ['Mark price', px(r.mark)], ['Oracle price', r.oracle ? px(r.oracle) : '—'], ['Mark vs oracle', r.oracle ? pct(prem) : '—'], ['Funding, per hour', (r.fund * 100).toFixed(4) + '%'],
+      ['Funding, per year', (r.fund * 24 * 365 * 100).toFixed(2) + '%'], ['Open interest', usd(r.oi)], ['24h volume', usd(r.vol)], ['24h change', pct(r.ch)], ['Max leverage', r.lev + '×'], ['Margin', r.iso ? 'Isolated only' : 'Cross or isolated'], ['Size step', r.szDec != null ? (10 ** -r.szDec).toFixed(r.szDec) + ' ' + r.sym : '—'],
+      ['Trade it', `<a href="https://app.hyperliquid.xyz/trade/${encodeURIComponent(r.coin)}" target="_blank" rel="noopener">app.hyperliquid.xyz ↗</a>`]];
+    $('#mi').innerHTML = F.map(([a, b]) => `<div><small>${a}</small><b>${/^<a /.test(b) ? b : esc(b)}</b></div>`).join(''); }
+  function movers() { if (!ALL.length) return; const L = ALL.filter(r => r.vol >= 1e6), U = L.filter(r => r.ch > 0).sort((a, b) => b.ch - a.ch).slice(0, 8), D = L.filter(r => r.ch < 0).sort((a, b) => a.ch - b.ch).slice(0, 8);
+    const row = r => `<div class="mvr2" data-c="${esc(r.coin)}"><span><b>${esc(r.sym)}</b><small>${esc(r.name === r.sym ? r.cat : r.name)}</small></span><span class="mu">${usd(r.vol)}</span><span class="r ${cls(r.ch)}">${pct(r.ch)}</span></div>`;
+    $('#mvU').innerHTML = U.map(row).join('') || '<div class="empty">Nothing with $1M+ volume is up today.</div>'; $('#mvD').innerHTML = D.map(row).join('') || '<div class="empty">Nothing with $1M+ volume is down today.</div>'; }
+  $('.mvw').addEventListener('click', e => { const r = e.target.closest('[data-c]'); if (r) { select(r.dataset.c); scrollTo({ top: 0, behavior: 'smooth' }); } });
   async function lookup(a) {
     a = (a || '').trim().toLowerCase();
     if (!/^0x[0-9a-f]{40}$/.test(a)) { $('#lout').innerHTML = '<div class="empty">That isn\'t a Hyperliquid address. It starts with 0x and has 40 characters after it.</div>'; return; }
-    $('#lout').innerHTML = '<div class="empty">Reading positions from Hyperliquid…</div>';
-    try { const { value, pos } = await M.account(a); const mk = c => (ALL.find(r => r.coin === c) || {}).px;
-      const up = pos.reduce((s, p) => s + +p.unrealizedPnl, 0);
+    store.set('mrkts:addr', a); $('#lout').innerHTML = '<div class="empty">Reading positions from Hyperliquid…</div>';
+    try { const { value, pos } = await M.account(a); const mk = c => (BY.get(c) || {}).px, up = pos.reduce((s, p) => s + +p.unrealizedPnl, 0);
       $('#lout').innerHTML = `<div class="acct"><span>Account <b>${short(a)}</b></span><span>Value <b>${usd(value)}</b></span><span>Open positions <b>${pos.length}</b></span><span>Unrealized <b class="${cls(up)}">${usd(up, true)}</b></span></div>` +
         (pos.length ? `<table class="tbl"><thead><tr><th>Market</th><th>Side</th><th class="r">Size</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">Value</th><th class="r">Unrealized</th><th class="r">Leverage</th><th class="r">Liq.</th></tr></thead><tbody>${pos.map(p => { const s = +p.szi;
-          return `<tr><td><a href="?m=${encodeURIComponent(p.coin)}" style="text-decoration:underline">${esc(p.coin.replace('xyz:', ''))}</a></td><td class="${s > 0 ? 'up' : 'dn'}">${s > 0 ? 'Long' : 'Short'}</td><td class="r mono">${Math.abs(s).toLocaleString('en-US', { maximumFractionDigits: 4 })}</td><td class="r mono">${px(+p.entryPx)}</td><td class="r mono">${px(mk(p.coin))}</td><td class="r mono">${usd(+p.positionValue)}</td><td class="r mono ${cls(+p.unrealizedPnl)}">${usd(+p.unrealizedPnl, true)}</td><td class="r mono">${p.leverage ? p.leverage.value + '× ' + p.leverage.type : '—'}</td><td class="r mono">${p.liquidationPx ? px(+p.liquidationPx) : '—'}</td></tr>`; }).join('')}</tbody></table>`
+          return `<tr><td><a href="?m=${encodeURIComponent(p.coin)}" data-go="${esc(p.coin)}" style="text-decoration:underline">${esc(p.coin.includes(':') ? p.coin.split(':')[1] + ' · ' + p.coin.split(':')[0] : p.coin)}</a></td><td class="${s > 0 ? 'up' : 'dn'}">${s > 0 ? 'Long' : 'Short'}</td><td class="r mono">${Math.abs(s).toLocaleString('en-US', { maximumFractionDigits: 4 })}</td><td class="r mono">${px(+p.entryPx)}</td><td class="r mono">${px(mk(p.coin))}</td><td class="r mono">${usd(+p.positionValue)}</td><td class="r mono ${cls(+p.unrealizedPnl)}">${usd(+p.unrealizedPnl, true)}</td><td class="r mono">${p.leverage ? p.leverage.value + '× ' + p.leverage.type : '—'}</td><td class="r mono">${p.liquidationPx ? px(+p.liquidationPx) : '—'}</td></tr>`; }).join('')}</tbody></table>`
           : '<div class="empty">No open positions right now.</div>');
     } catch (e) { $('#lout').innerHTML = '<div class="empty">Couldn\'t read that account just now. Try again in a moment.</div>'; }
   }
   $('#lf').addEventListener('submit', e => { e.preventDefault(); lookup($('#addr').value); });
+  $('#lout').addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (a && BY.has(a.dataset.go)) { e.preventDefault(); select(a.dataset.go); scrollTo({ top: 0, behavior: 'smooth' }); } });
+  $('#topT').addEventListener('click', async () => { $('#lout').innerHTML = '<div class="empty">Finding this month\'s top trader…</div>'; try { const d = await M.top(), t = d.top && d.top.month && d.top.month[0]; if (!t) throw 0; $('#addr').value = t.a; lookup(t.a); } catch (e) { $('#lout').innerHTML = '<div class="empty">The leaderboard isn\'t reachable right now. Try again in a moment.</div>'; } });
+
+  // ---------- every market: the picker ----------
+  let PC = 'All', PS = 'vol', PD = -1, PQ = '', PH = 0, PR = [];
+  const CATS = [['All', 'All'], ['Fav', '★ Favourites'], ['Crypto', 'Crypto'], ['Stocks', 'Stocks'], ['Indices', 'Indices & ETFs'], ['Commodities', 'Commodities'], ['FX', 'FX']];
+  function cats() { const n = c => c === 'All' ? ALL.length : c === 'Fav' ? FAV.length : ALL.filter(r => r.cat === c).length;
+    $('#pc').innerHTML = CATS.filter(([c]) => c === 'Fav' || n(c)).map(([c, t]) => `<button data-c="${c}" class="${c === PC ? 'on' : ''}">${t}<em>${n(c)}</em></button>`).join(''); }
+  function pkRows() { const q = PQ.trim().toLowerCase(), key = PS;
+    const L = ALL.filter(r => (PC === 'All' || (PC === 'Fav' ? FAV.includes(r.coin) : r.cat === PC)) && (!q || r.sym.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.coin.toLowerCase().includes(q) || (r.dexName || '').toLowerCase().includes(q)));
+    return L.sort((a, b) => { const x = key === 'sym' ? a.sym.localeCompare(b.sym) : (a[key] || 0) - (b[key] || 0); return key === 'sym' ? -x * PD : x * PD; }); }
+  function pkRender() { PR = pkRows(); PH = Math.max(0, Math.min(PH, PR.length - 1)); $('#pn').textContent = PR.length + ' of ' + ALL.length;
+    $('#pr').innerHTML = PR.length ? PR.map((r, i) => `<tr class="r1 ${i === PH ? 'hi' : ''}" data-c="${esc(r.coin)}"><td class="st"><button class="star ${FAV.includes(r.coin) ? 'on' : ''}" data-f="${esc(r.coin)}" aria-label="Favourite ${esc(r.sym)}">${FAV.includes(r.coin) ? '★' : '☆'}</button></td><td><span class="mk2"><span class="ic" style="width:30px;height:30px;font-size:10.5px;border-radius:9px">${ic(r)}</span><span><b>${esc(r.sym)}</b> ${dexTag(r)}<br><small>${esc(r.name === r.sym ? r.cat : r.name)}</small></span></span></td><td class="r mono" data-p="${esc(r.coin)}">${px(r.px)}</td><td class="r mono ${cls(r.ch)}">${pct(r.ch)}</td><td class="r mono">${usd(r.vol)}</td><td class="r mono hm">${usd(r.oi)}</td><td class="r mono hm ${cls(r.fund)}">${(r.fund * 24 * 365 * 100).toFixed(1)}%</td><td class="r mono hm">${r.lev}×</td></tr>`).join('')
+      : `<tr><td colspan="8" class="empty">${PC === 'Fav' ? 'No favourites yet. Tap ☆ on any market.' : 'No market matches that.'}</td></tr>`; }
+  function openPk(c) { if (!ALL.length) return; if (c) PC = c; cats(); PQ = ''; $('#pq').value = ''; PH = 0; pkRender(); $('#pk').hidden = false; document.body.style.overflow = 'hidden'; setTimeout(() => $('#pq').focus(), 30); }
+  function closePk() { $('#pk').hidden = true; document.body.style.overflow = ''; }
+  $('#mkb').addEventListener('click', () => openPk());
+  $('#pkx').addEventListener('click', closePk);
+  $('#pk').addEventListener('click', e => { if (e.target === $('#pk')) return closePk();
+    const f = e.target.closest('[data-f]'); if (f) { toggleFav(f.dataset.f); return; }
+    const c = e.target.closest('#pc button'); if (c) { PC = c.dataset.c; PH = 0; cats(); pkRender(); return; }
+    const s = e.target.closest('thead button'); if (s) { if (PS === s.dataset.s) PD *= -1; else { PS = s.dataset.s; PD = -1; } $$('#pk thead button').forEach(x => x.classList.toggle('on', x === s)); pkRender(); return; }
+    const tr = e.target.closest('tr.r1'); if (tr) { select(tr.dataset.c); closePk(); } });
+  $('#pq').addEventListener('input', e => { PQ = e.target.value; PH = 0; pkRender(); });
+  $('#pq').addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); PH = Math.max(0, Math.min(PR.length - 1, PH + (e.key === 'ArrowDown' ? 1 : -1)));
+      $$('#pr tr.r1').forEach((t, i) => t.classList.toggle('hi', i === PH)); const h = $$('#pr tr.r1')[PH]; if (h) h.scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'Enter' && PR[PH]) { select(PR[PH].coin); closePk(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#pk').hidden) { closePk(); return; }
+    if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey || e.altKey || !$('#pk').hidden) return;
+    if (e.key === '/') { e.preventDefault(); openPk(); } else if (e.key === 'f') $('#fav').click(); else if (e.key === 'b') setSide('long'); else if (e.key === 's') setSide('short');
+    else if (/^[1-7]$/.test(e.key)) { const b = $$('#iv button')[+e.key - 1]; if (b) b.click(); } });
+
+  // ---------- live ----------
+  async function poll() { let mid; try { mid = await M.mids(); } catch (e) { return; }
+    for (const r of ALL) { const v = +mid[r.coin]; if (!(v > 0) || v === r.px) continue; const dir = v - r.px; r.px = v; r.ch = r.prev ? (v - r.prev) / r.prev : r.ch;
+      $$(`[data-p="${CSS.escape(r.coin)}"]`).forEach(el => roll(el, px(v))); $$(`[data-ch="${CSS.escape(r.coin)}"]`).forEach(el => { el.textContent = pct(r.ch); el.className = cls(r.ch); });
+      if (r.coin === SEL) { roll($('#hPx'), px(v)); flash($('#hPx'), dir); const c = $('#hCh'); c.textContent = pct(r.ch); c.className = 'mono ' + cls(r.ch); const k = K[K.length - 1]; if (k) { k.c = v; k.h = Math.max(k.h, v); k.l = Math.min(k.l, v); draw(); } } } }
+  async function ctx() { if (!R) return; const dex = R.dex; try { const [meta, c] = await M.info(dex ? { type: 'metaAndAssetCtxs', dex } : { type: 'metaAndAssetCtxs' });
+    meta.universe.forEach((u, i) => { const r = BY.get(u.name), x = c[i]; if (!r || !x) return; const mk = +x.markPx || r.mark; r.mark = mk; r.oracle = +x.oraclePx || r.oracle; r.fund = +x.funding || 0; r.oi = (+x.openInterest || 0) * mk; r.vol = +x.dayNtlVlm || r.vol; r.prev = +x.prevDayPx || r.prev; });
+    head(); if (BPV === 'info') info(); ticket(); } catch (e) { } }
+  setInterval(() => { if (live() && SEL) poll(); }, 3000);
+  setInterval(() => { if (live() && SEL) bookNow(); }, 2000);
+  setInterval(() => { if (live() && SEL && BV === 'trades') tradesNow(); }, 2500);
+  setInterval(() => { if (live() && SEL) tailCandles(); }, 15000);
+  setInterval(() => { if (live() && SEL) ctx(); }, 30000);
+  setInterval(() => { if (live() && SEL) day(); }, 300000);
+  let rz = 0; addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { draw(); renderBook(); depth(); fdraw(); }); });
   init();
 })();
