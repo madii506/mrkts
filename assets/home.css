@@ -152,7 +152,7 @@
 @keyframes gw2 { from { transform: scaleX(0); } }
 .tlr.me .trk i { background: linear-gradient(90deg, rgba(69,230,160,.55), var(--up)); }
 .tlr.me .lb2 b { color: var(--up); }
-.ticks { display: grid; grid-template-columns: 150px 1fr; gap: 14px; margin-bottom: 6px; } .ticks div { position: relative; height: 16px; } .ticks span { position: absolute; transform: translateX(-50%); font: 11px var(--mono); color: var(--di); }
+.ticks { display: grid; grid-template-columns: 150px 1fr; gap: 14px; margin-bottom: 6px; } .ticks div { position: relative; height: 16px; } .ticks div span { position: absolute; transform: translateX(-50%); font: 11px var(--mono); color: var(--di); white-space: nowrap; }
 .nowl { position: absolute; top: 14px; bottom: 14px; width: 2px; background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.08); transition: left 1s linear; pointer-events: none; }
 .nowl::before { content: 'NOW'; position: absolute; top: -2px; left: 6px; font: 600 10px var(--mono); letter-spacing: .1em; color: #fff; }
 /* the live tape */
@@ -343,3 +343,41 @@
 .endst { font-size: 13px; letter-spacing: .04em; color: rgba(233,238,246,.78); margin-bottom: 26px; }
 .endst b { color: var(--tx); font-weight: 600; } .endst .up { color: var(--up); }
 .end .fine { color: rgba(233,238,246,.55); }
+
+/* ===== structure: key figures, sources, drawn eyebrows, the section index ===== */
+.eln { display: inline-block; width: 28px; height: 1px; background: var(--line2); transform: scaleX(0); transform-origin: left; transition: transform .9s .25s cubic-bezier(.2,.7,.2,1); }
+.eyebrow.in .eln { transform: none; }
+.kf { margin-top: 44px; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.kf > div { position: relative; padding: 20px 22px; display: flex; flex-direction: column; gap: 7px; border-left: 1px solid var(--line); overflow: hidden; }
+.kf > div:first-child { border-left: 0; padding-left: 0; }
+.kf > div::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--up); transform: scaleX(0); transform-origin: left; transition: transform 1.1s cubic-bezier(.2,.7,.2,1); }
+.kf.in > div::before { transform: none; } .kf.in > div:nth-child(2)::before { transition-delay: .12s; } .kf.in > div:nth-child(3)::before { transition-delay: .24s; } .kf.in > div:nth-child(4)::before { transition-delay: .36s; }
+.kf small { color: var(--mu); font-size: 12.5px; line-height: 1.3; }
+.kf b { font: 600 clamp(22px, 2.3vw, 30px)/1.05 var(--mono); letter-spacing: -.025em; white-space: nowrap; }
+.kf em { font: 12px/1.3 var(--mono); font-style: normal; color: var(--di); }
+.kf .up { color: var(--up); } .kf .dn { color: var(--dn); }
+.kf + .wmap, .kf + .tl24, .kf + .mboard, .kf + .heat, .kf + .tgrid, .kf + .fgrid { margin-top: 28px; }
+.src { display: flex; align-items: center; gap: 9px; margin-top: 18px; color: var(--di); font: 12px/1.4 var(--mono); letter-spacing: .01em; }
+.src i { width: 6px; height: 6px; border-radius: 50%; background: var(--up); flex: none; animation: ping 1.8s infinite; }
+/* the section index, on wide screens */
+.sidx { position: fixed; right: 22px; top: 50%; z-index: 40; transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-end; gap: 2px; opacity: 0; pointer-events: none; transition: opacity .4s; }
+.sidx.on { opacity: 1; pointer-events: auto; }
+.sidx a { display: flex; align-items: center; gap: 10px; padding: 5px 0; color: var(--di); font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.sidx a { position: relative; } .sidx a span { position: absolute; right: calc(100% + 10px); top: 50%; transform: translate(6px, -50%); white-space: nowrap; opacity: 0; pointer-events: none; padding: 7px 10px; border-radius: 8px; background: rgba(10,15,26,.96); border: 1px solid var(--line2); color: var(--tx); transition: opacity .25s, transform .25s; }
+.sidx a i { width: 14px; height: 1px; background: var(--line2); transition: width .35s, background .35s; }
+.sidx a:hover span { opacity: 1; transform: translate(0, -50%); }
+.sidx a.on { color: var(--tx); } .sidx a.on i { width: 26px; background: var(--up); } .sidx a:hover { color: var(--tx); }
+@media (max-width: 1399px) { .sidx { display: none; } }
+@media (max-width: 760px) {
+  .kf { grid-template-columns: 1fr 1fr; margin-top: 32px; }
+  .kf > div { padding: 16px 14px; } .kf > div:nth-child(odd) { border-left: 0; padding-left: 0; } .kf > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .kf b { font-size: 22px; } .src { font-size: 11.5px; align-items: flex-start; } .src i { margin-top: 4px; }
+}
+
+/* ===== motion: a green line sweeps each section's top edge as it arrives ===== */
+.sec::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 1px; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--up) 50%, transparent) no-repeat; background-size: 40% 100%; background-position: -67% 0; }
+.sec.lit::before { animation: sweep 1.9s cubic-bezier(.45,0,.2,1) forwards; }
+@keyframes sweep { 0% { opacity: 1; background-position: -67% 0; } 85% { opacity: 1; } 100% { opacity: 0; background-position: 167% 0; } }
+/* cards lean toward the cursor */
+.tc, .kt, .tcard, .rs, .ex, .mvb, .fbox, .tst, .fact { transform-style: preserve-3d; }

@@ -112,7 +112,7 @@ const M = (() => {
   // nav, the same on every page
   function nav() {
     const page = document.body.dataset.page || 'home';
-    const L = [['home', '/', 'Home'], ['app', '/app', 'Terminal'], ['markets', '/markets', 'Markets'], ['traders', '/traders', 'Traders'], ['funding', '/funding', 'Funding'], ['calc', '/calc', 'Calculator'], ['docs', '/docs', 'Docs']];
+    const L = [['explore', '/explore', 'Overview'], ['app', '/app', 'Terminal'], ['markets', '/markets', 'Markets'], ['traders', '/traders', 'Traders'], ['funding', '/funding', 'Funding'], ['calc', '/calc', 'Calculator'], ['docs', '/docs', 'Docs']];
     const h = document.createElement('header'); h.className = 'nav';
     h.innerHTML = `<a class="brand" href="/" aria-label="mrkts home">${mark(24)}mrkts</a>
       <nav class="links">${L.map(([k, href, t]) => `<a href="${href}" class="${k === page ? 'on' : ''}">${t}</a>`).join('')}</nav>
@@ -120,9 +120,10 @@ const M = (() => {
       <div class="drop">${L.map(([k, href, t]) => `<a href="${href}" class="${k === page ? 'on' : ''}">${t}</a>`).join('')}</div>`;
     document.body.prepend(h);
     const mb = h.querySelector('.menu'); mb.addEventListener('click', () => { const o = h.classList.toggle('mopen'); mb.setAttribute('aria-expanded', o); });
-    const onScroll = () => h.classList.toggle('solid', scrollY > 30 || page !== 'home'); onScroll(); addEventListener('scroll', onScroll, { passive: true });
+    const onScroll = () => h.classList.toggle('solid', scrollY > 30 || page !== 'explore'); onScroll(); addEventListener('scroll', onScroll, { passive: true });
   }
-  nav();
+  const START = document.body.dataset.page === 'start';
+  if (!START) nav();
   // headings rise word by word; cards light up under the cursor; main buttons lean toward it
   function words() {
     $$('.h2.rv, .end h2.rv').forEach(h => { let i = 0;
@@ -140,6 +141,6 @@ const M = (() => {
   }
   function progress() { const b = document.createElement('div'); b.className = 'prog'; document.body.append(b);
     const f = () => { const h = document.documentElement.scrollHeight - innerHeight; b.style.transform = `scaleX(${h > 0 ? Math.min(1, scrollY / h) : 0})`; }; f(); addEventListener('scroll', f, { passive: true }); }
-  addEventListener('DOMContentLoaded', () => { words(); reveal(); hover(); progress(); });
+  addEventListener('DOMContentLoaded', () => { words(); reveal(); hover(); if (!START) progress(); });
   return { venue, session, zone, $, $$, esc, RM, info, markets, mids, candles, book, trades, account, top, px, pct, usd, short, cls, roll, countTo, flash, reveal, spark, mark, NAMES };
 })();

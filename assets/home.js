@@ -1,5 +1,18 @@
 // mrkts home: hero, live tape, the world's exchange clock, the live board, the heat strip,
 // this month's top traders, the Elysium flow. Every number is read live from Hyperliquid.
+// key figures: each row counts up the first time it comes into view
+(() => {
+  const { $$, countTo } = M, seen = new WeakSet();
+  M.kset = (id, v, fmt, em, cl) => { const el = document.getElementById(id); if (!el) return;
+    if (em != null) { const e = document.getElementById(id + 'e'); if (e) e.textContent = em; } if (cl != null) el.className = 'mono ' + cl;
+    if (typeof v !== 'number' || !isFinite(v)) { el.textContent = String(v); return; }
+    el._v = v; el._f = fmt; const row = el.closest('.kf');
+    if (!row || seen.has(row)) { if (el._done) el.textContent = fmt(v); else { el._done = 1; countTo(el, v, fmt, 1100); } } };
+  const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; seen.add(e.target);
+    $$('b', e.target).forEach(b => { if (b._f && !b._done) { b._done = 1; countTo(b, b._v, b._f, 1400); } }); io.unobserve(e.target); }), { threshold: .3 });
+  $$('.kf').forEach(k => io.observe(k));
+})();
+
 (() => {
   const { $, $$, esc, RM, px, pct, usd, short, cls, roll, countTo, flash, spark, mark } = M;
 
@@ -51,7 +64,7 @@
   const ic = r => esc(r.sym.replace(/[^A-Za-z0-9]/g, '').slice(0, 3));
   async function load() {
     try { ALL = await M.markets(); } catch (e) { offline(); setTimeout(load, 15000); return; }
-    $('#hLive').classList.remove('off'); stats(); tape(); board(); heat(); facts(); sparks(); ribbon(); movers(); story();
+    $('#hLive').classList.remove('off'); stats(); tape(); board(); heat(); facts(); sparks(); ribbon(); movers(); story(); cats();
   }
   function offline() {
     $('#hLive').classList.add('off'); $('#hLive span').textContent = 'Hyperliquid unreachable · retrying';
@@ -87,6 +100,10 @@
       const bg = r.ch >= 0 ? `rgba(${Math.round(20 + 30 * a)},${Math.round(80 + 110 * a)},${Math.round(60 + 60 * a)},${.35 + .5 * a})` : `rgba(${Math.round(110 + 120 * a)},${Math.round(40 + 20 * a)},${Math.round(55 + 15 * a)},${.35 + .5 * a})`;
       return `<a class="ht2" href="/app?m=${encodeURIComponent(r.coin)}" style="flex:1 1 ${w.toFixed(0)}px;background:${bg};animation-delay:${i * 18}ms"><b>${esc(r.sym)}</b><span><small>${pct(r.ch)}</small><br><span class="pp">${usd(r.vol)}</span></span></a>`; }).join('');
   }
+  // the board's key figures: how many markets of each kind, and their share of the day's volume
+  function cats() { const tv = ALL.reduce((a, r) => a + r.vol, 0) || 1;
+    [['kmC', 'Crypto'], ['kmS', 'Stocks'], ['kmI', 'Indices'], ['kmM', 'Commodities']].forEach(([id, c]) => { const L = ALL.filter(r => r.cat === c);
+      M.kset(id, L.length, v => Math.round(v).toString(), `markets · ${Math.round(L.reduce((a, r) => a + r.vol, 0) / tv * 100)}% of volume`); }); }
   // the ribbon under the hero: real market names with their day's move
   function ribbon() {
     const L = ALL.filter(r => r.name !== r.sym || r.cat === 'Crypto').slice(0, 24), it = r => `<span class="it">${esc(r.name)}<small class="${cls(r.ch)}">${pct(r.ch)}</small></span>`;
@@ -98,6 +115,9 @@
     const L = ALL.filter(r => r.vol >= 1e6), U = L.filter(r => r.ch > 0).sort((a, b) => b.ch - a.ch).slice(0, 6), D = L.filter(r => r.ch < 0).sort((a, b) => a.ch - b.ch).slice(0, 6);
     const mx = Math.max(...[...U, ...D].map(r => Math.abs(r.ch)), .0001);
     const row = (r, i) => `<a class="mvr" href="/app?m=${encodeURIComponent(r.coin)}"><span class="ic">${ic(r)}</span><span class="nm"><b>${esc(r.name)}</b><small>${esc(r.sym)} · ${r.cat.toUpperCase()}</small></span><span class="bb"><i style="width:${(Math.abs(r.ch) / mx * 100).toFixed(1)}%;background:${r.ch >= 0 ? 'var(--up)' : 'var(--dn)'};transition-delay:${150 + i * 80}ms"></i></span><span class="v ${cls(r.ch)}">${pct(r.ch)}</span></a>`;
+    const nU = ALL.filter(r => r.ch > 0).length, nD = ALL.filter(r => r.ch < 0).length;
+    M.kset('kvUp', nU, v => Math.round(v).toString(), 'markets of ' + ALL.length, 'up'); M.kset('kvDn', nD, v => Math.round(v).toString(), 'markets of ' + ALL.length, 'dn');
+    if (U[0]) M.kset('kvBg', U[0].ch * 100, v => '+' + v.toFixed(2) + '%', U[0].name, 'up'); if (D[0]) M.kset('kvBf', D[0].ch * 100, v => '−' + Math.abs(v).toFixed(2) + '%', D[0].name, 'dn');
     $('#gain').innerHTML = U.length ? U.map(row).join('') : '<div class="empty">Nothing with real volume is up today.</div>';
     $('#lose').innerHTML = D.length ? D.map(row).join('') : '<div class="empty">Nothing with real volume is down today.</div>';
   }
@@ -117,6 +137,11 @@
   async function traders() {
     try {
       const d = await M.top(); const T = (d.top && d.top.month || []).slice(0, 6);
+      const T100 = (d.top && d.top.month) || [];
+      if (d.traders) M.kset('ktN', d.traders, v => Math.round(v).toLocaleString('en-US'));
+      if (T100[0]) M.kset('ktBest', T100[0].pnl, v => usd(v, true), T100[0].n || short(T100[0].a), T100[0].pnl >= 0 ? 'up' : 'dn');
+      if (T100.length) { const sum = T100.reduce((a, t) => a + t.pnl, 0); M.kset('ktSum', sum, v => usd(v, true), 'the top ' + T100.length + ' accounts, together', sum >= 0 ? 'up' : 'dn');
+        M.kset('ktWk', T100.filter(t => t.week > 0).length, v => Math.round(v).toString(), 'of the top ' + T100.length + ' this month'); }
       if (!T.length) throw 0;
       $('#tGrid').innerHTML = T.map((t, i) => { const W = [t.day, t.week, t.pnl, t.all], mx = Math.max(...W.map(Math.abs)) || 1;
         return `<a class="tc rv in" href="/traders?a=${t.a}" style="animation-delay:${i * 60}ms"><div class="th"><span class="rk ${i < 3 ? 'g' : ''}">${i + 1}</span><span class="who"><b>${esc(t.n || short(t.a))}</b><small>${short(t.a)}</small></span></div>
@@ -124,7 +149,7 @@
           <div class="bars">${W.map((v, j) => `<i style="height:${Math.max(6, Math.abs(v) / mx * 100)}%;background:${v >= 0 ? 'var(--up)' : 'var(--dn)'};animation-delay:${300 + j * 80}ms" title="${['day', 'week', 'month', 'all time'][j]}"></i>`).join('')}</div>
           <div class="row"><span>Return</span><b class="${cls(t.roi)}">${pct(t.roi)}</b></div><div class="row"><span>Account</span><b>${usd(t.av)}</b></div></a>`; }).join('');
       const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; $$('.pn', e.target).forEach(el => countTo(el, +el.dataset.to, v => usd(v, true), 1400)); io.unobserve(e.target); }), { threshold: .3 });
-      io.observe($('#tGrid'));
+      $$('#tGrid .tc').forEach(c => io.observe(c));
     } catch (e) { $('#tGrid').innerHTML = '<div class="empty card" style="grid-column:1/-1">The leaderboard is loading from Hyperliquid. <a href="/traders" style="text-decoration:underline">Open it</a>.</div>'; }
   }
   traders();
@@ -160,6 +185,15 @@
   function place() { const t = $('#tl24 .trk'), box = $('#tl24'); if (!t) return; const u = new Date(), f = (u.getUTCHours() * 60 + u.getUTCMinutes() + u.getUTCSeconds() / 60) / 1440;
     const r = t.getBoundingClientRect(), b = box.getBoundingClientRect(); $('#nowl').style.left = (r.left - b.left + f * r.width).toFixed(1) + 'px'; }
   tl(); addEventListener('resize', place); setInterval(place, 1000); setInterval(tl, 60000);
+  function tzOff(tz) { const d = new Date(), p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+    return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - d.getTime()) / 9e5) * 15; }
+  (function week() { const O = EX.map(([, , tz, S]) => [tzOff(tz), S]), WK = 10080, open = new Uint8Array(WK);
+    for (let w = 0; w < WK; w++) for (const [o, S] of O) { const L = ((w + o) % WK + WK) % WK, d = Math.floor(L / 1440), m = L % 1440; if (d >= 1 && d <= 5 && S.some(([a, b]) => m >= a && m < b)) { open[w] = 1; break; } }
+    let shut = 0, run = 0, best = 0; for (let w = 0; w < WK * 2; w++) { if (!open[w % WK]) { run++; if (w < WK) shut++; best = Math.max(best, Math.min(run, WK)); } else run = 0; }
+    let wed = 0; for (let w = 3 * 1440; w < 4 * 1440; w++) if (!open[w]) wed++;
+    const hm2 = v => Math.floor(v / 60) + 'h ' + String(Math.round(v % 60)).padStart(2, '0') + 'm';
+    M.kset('kdGap', wed, hm2); M.kset('kdLong', best, hm2); M.kset('kdShare', (WK - shut) / WK * 100, v => Math.round(v) + '%'); M.kset('kdMe', 100, v => Math.round(v) + '%', null, 'up');
+  })();
 
   // the tape: real trades from a few big books, merged and streamed in
   const COINS = ['BTC', 'ETH', 'HYPE', 'xyz:SP500', 'xyz:GOLD'], SEEN = new Set(); let N = 0, VOL = 0, BUY = 0, BIG = null, FEED = [];
@@ -180,9 +214,13 @@
   // funding right now: the extremes on both sides, as a yearly rate
   (async function fund() {
     let A; try { A = (await M.markets()).filter(r => r.oi > 1e6); } catch (e) { setTimeout(fund, 10000); return; }
-    const yr = f => f * 24 * 365, S = A.slice().sort((a, b) => b.fund - a.fund), P = S.slice(0, 5), Ng = S.slice(-5).reverse(), mx = Math.max(...[...P, ...Ng].map(r => Math.abs(yr(r.fund)))) || 1;
+    const yr = f => f * 24 * 365, S = A.slice().sort((a, b) => b.fund - a.fund), P = S.filter(r => r.fund > 0).slice(0, 5), Ng = S.filter(r => r.fund < 0).reverse().slice(0, 5), mx = Math.max(...[...P, ...Ng].map(r => Math.abs(yr(r.fund))), 1e-9);
     const row = (r, i) => `<a class="fr2" href="/app?m=${encodeURIComponent(r.coin)}"><b>${esc(r.sym)}</b><div class="bb"><i style="width:${(Math.abs(yr(r.fund)) / mx * 100).toFixed(1)}%;background:${r.fund >= 0 ? 'var(--up)' : 'var(--dn)'};animation-delay:${i * 90}ms"></i></div><span class="v ${cls(r.fund)}">${(yr(r.fund) * 100).toFixed(1)}%</span></a>`;
-    $('#fP').innerHTML = P.map(row).join(''); $('#fN').innerHTML = Ng.map(row).join('');
+    $('#fP').innerHTML = P.length ? P.map(row).join('') : '<div class="empty">No market has longs paying right now.</div>'; $('#fN').innerHTML = Ng.length ? Ng.map(row).join('') : '<div class="empty">No market has shorts paying right now.</div>';
+    const ys = A.map(r => yr(r.fund)).sort((a, b) => a - b), med = ys.length ? ys[Math.floor(ys.length / 2)] : 0, Hx = A.slice().sort((a, b) => Math.abs(b.fund) - Math.abs(a.fund))[0];
+    M.kset('kfL', A.filter(r => r.fund > 0).length, v => Math.round(v).toString()); M.kset('kfS', A.filter(r => r.fund < 0).length, v => Math.round(v).toString());
+    if (Hx) M.kset('kfHi', Math.abs(yr(Hx.fund)) * 100, v => v.toFixed(1) + '%', Hx.sym + (Hx.fund >= 0 ? ' · longs pay' : ' · shorts pay'), Hx.fund >= 0 ? 'up' : 'dn');
+    M.kset('kfMed', med * 100, v => (med < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%');
   })();
 })();
 
@@ -220,6 +258,14 @@
       return `<div class="mk ${open ? 'open' : ''} ${side || ''}" style="left:${(X(lo) * 100).toFixed(2)}%;top:${(Y(la) * 100).toFixed(2)}%"><i></i><span>${c} ${t} <em>${open ? 'OPEN' : 'CLOSED'}</em></span></div>`; }).join('');
     $('#wnow').textContent = new Date().toISOString().slice(11, 16) + ' UTC';
   }
+  // the map's key figures: open now, the next to open, and a week of New York against a week of mrkts
+  function kfw() { const isOpen = (tz, S) => { const L = loc(tz); return L.d >= 1 && L.d <= 5 && S.some(([a, b]) => L.m >= a && L.m < b); };
+    const op = EXM.filter(([, , , , tz, S]) => isOpen(tz, S)).length; M.kset('kwOpen', op, v => Math.round(v).toString(), 'of ' + EXM.length + ' on the map', op ? 'up' : 'dn');
+    let nx = null; for (const [c, city, , , tz, S] of EXM) { if (isOpen(tz, S)) continue; const L = loc(tz);
+      for (let k = 0; k <= 7; k++) { const d = (L.d + k) % 7; if (d < 1 || d > 5) continue; for (const [a2] of S) { const t = k * 1440 + a2 - L.m; if (t > 0 && (!nx || t < nx.t)) nx = { t, c, city }; } } }
+    if (nx) { const h = Math.floor(nx.t / 60), m = nx.t % 60; $('#kwNext').textContent = h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h + 'h ' + String(m).padStart(2, '0') + 'm'; $('#kwNexte').textContent = nx.city + ' · ' + nx.c; }
+    const ny = EXM.find(x => x[0] === 'NYSE'); M.kset('kwNy', ny[5].reduce((a, [s1, e1]) => a + e1 - s1, 0) * 5 / 60, v => (Math.round(v * 2) / 2).toString(), 'hours of 168'); M.kset('kwMe', 168, v => Math.round(v).toString(), 'hours of 168', 'up'); }
+  kfw(); setInterval(kfw, 30000);
   // the closing line: how many of these exchanges are open right now, and how many markets mrkts has open (all of them)
   let NM = 0; M.markets().then(A => { NM = A.length; endst(); }).catch(() => { });
   function endst() { const el = $('#endSt'); if (!el) return; const op = EXM.filter(([, , , , tz, S]) => { const L = loc(tz); return L.d >= 1 && L.d <= 5 && S.some(([a, b]) => L.m >= a && L.m < b); }).length;
@@ -246,11 +292,13 @@
   if (!RM) jobs.push(y => { const h = hero.offsetHeight; if (y > h) return; sky.style.transform = `translate3d(0,${(y * .38).toFixed(1)}px,0)`;
     hin.style.transform = `translate3d(0,${(y * .2).toFixed(1)}px,0) scale(${(1 - y / h * .05).toFixed(4)})`; hin.style.opacity = Math.max(0, 1 - y / (h * .7)).toFixed(3); });
 
-  // the ribbon: one row left, one row right, at the speed of the scroll
-  const rb = $('#ribbon'), r1 = $('#rb1'), r2 = $('#rb2'); let set2 = 0;
-  addEventListener('ribbon', () => { set2 = r2.scrollWidth / 3; run(); });
-  jobs.push(y => { const t = top(rb), x = (y - t + H) * (RM ? 0 : .42); if (y + H < t - 200 || y > t + rb.offsetHeight + 200) return;
-    r1.style.transform = `translate3d(${(-x - 40).toFixed(1)}px,0,0)`; r2.style.transform = `translate3d(${(x - set2).toFixed(1)}px,0,0)`; });
+  // the ribbons: one row left, one row right, at the speed of the scroll
+  const RBS = $$('.ribbon').map(rb => ({ rb, r1: $('.r1', rb), r2: $('.r2', rb), set2: 0, live: rb.id === 'ribbon' }));
+  RBS.forEach(o => { if (!o.live) [o.r1, o.r2].forEach(r => { r.innerHTML = r.innerHTML.repeat(3); }); });
+  const measure = () => { RBS.forEach(o => { if (o.r2.children.length) o.set2 = o.r2.scrollWidth / 3; }); run(); };
+  addEventListener('ribbon', measure); measure(); if (document.fonts) document.fonts.ready.then(measure);
+  jobs.push(y => RBS.forEach(o => { const t = top(o.rb), x = (y - t + H) * (RM ? 0 : .42); if (y + H < t - 200 || y > t + o.rb.offsetHeight + 200) return;
+    o.r1.style.transform = `translate3d(${(-x - 40).toFixed(1)}px,0,0)`; o.r2.style.transform = `translate3d(${(x - o.set2).toFixed(1)}px,0,0)`; }));
 
   // the thesis lights up word by word
   // three phrases carry the point and light up green
@@ -360,4 +408,71 @@
   setInterval(() => { if (vis && !document.hidden) book(); }, 3000);
   setInterval(() => { if (L.length) clock(); }, 1000);
   setInterval(() => { if (vis && auto && !over && !document.hidden && L.length) pick((cur + 1) % L.length); }, 8000);
+})();
+
+// ===== the section index: where you are on a long page =====
+(() => {
+  const { $, $$, esc } = M, nav = $('#sidx'); if (!nav) return; const S = $$('section.sec[id]');
+  nav.innerHTML = S.map(s => { const e = $('.eyebrow', s), n = e && $('b', e) ? $('b', e).textContent : '', t = e ? e.textContent.replace(n, '').trim() : s.id;
+    return `<a href="#${s.id}" data-s="${s.id}"><span>${esc(t)}</span><b>${esc(n)}</b><i></i></a>`; }).join('');
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) $$('a', nav).forEach(a => a.classList.toggle('on', a.dataset.s === e.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
+  S.forEach(s => io.observe(s));
+  const first = S[0], end = $('#end');
+  const vis = () => { const a = first.getBoundingClientRect().top < innerHeight * .5, b = end ? end.getBoundingClientRect().top > innerHeight * .6 : true; nav.classList.toggle('on', a && b); };
+  vis(); addEventListener('scroll', vis, { passive: true });
+})();
+
+// ===== smoothness: eased wheel scrolling and anchor jumps on desktop, sections that light up, cards that lean =====
+(() => {
+  const { $, $$, RM } = M; if (RM) return;
+  // each section's top edge gets a sweep of light the first time it scrolls in
+  const so = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('lit'); so.unobserve(e.target); } }), { threshold: .12 });
+  $$('section.sec').forEach(s => so.observe(s));
+
+  // cards lean a few degrees toward the cursor
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    const SEL = '.tc, .kt, .tcard, .rs, .ex, .mvb, .fbox, .tst, .fact';
+    document.addEventListener('pointermove', e => { const c = e.target.closest && e.target.closest(SEL); if (!c) return; const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      c.style.transition = 'transform .18s ease-out'; c.style.transform = `perspective(900px) rotateX(${(-y * 4).toFixed(2)}deg) rotateY(${(x * 5).toFixed(2)}deg) translateY(-2px)`; c._lean = 1; }, { passive: true });
+    document.addEventListener('pointerout', e => { const c = e.target.closest && e.target.closest(SEL); if (!c || !c._lean || (e.relatedTarget && c.contains(e.relatedTarget))) return;
+      c.style.transition = 'transform .5s cubic-bezier(.2,.7,.2,1)'; c.style.transform = ''; c._lean = 0; setTimeout(() => { if (!c._lean) c.style.transition = ''; }, 520); }, { passive: true });
+  }
+
+  // eased scrolling: the wheel sets a target and the page glides to it; keys, touch and the scrollbar stay native
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  let target = scrollY, cur = scrollY, raf = 0, last = 0, jump = null;
+  const max = () => document.documentElement.scrollHeight - innerHeight;
+  const go = y => window.scrollTo({ top: y, behavior: 'instant' });
+  const inner = el => { for (let n = el; n && n !== document.body; n = n.parentElement) { if (n.scrollHeight > n.clientHeight + 2) { const o = getComputedStyle(n).overflowY; if (o === 'auto' || o === 'scroll') return true; } } return false; };
+  function frame(t) {
+    const dt = Math.min(64, t - (last || t - 16.7)); last = t;
+    if (jump) { const u = Math.min(1, (t - jump.t0) / jump.ms), e = u < .5 ? 8 * u ** 4 : 1 - Math.pow(-2 * u + 2, 4) / 2; cur = jump.from + (jump.to - jump.from) * e; target = cur; if (u >= 1) jump = null; }
+    else cur += (target - cur) * (1 - Math.pow(1 - .095, dt / 16.7));
+    if (Math.abs(target - cur) < .4 && !jump) cur = target;
+    go(cur);
+    if (jump || cur !== target) raf = requestAnimationFrame(frame); else { raf = 0; last = 0; }
+  }
+  const start = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  addEventListener('wheel', e => {
+    if (e.ctrlKey || e.shiftKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY) || inner(e.target)) return;
+    e.preventDefault(); if (!raf) target = cur = scrollY; jump = null;
+    const d = e.deltaMode === 1 ? e.deltaY * 36 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+    target = Math.max(0, Math.min(max(), target + d)); start();
+  }, { passive: false });
+  // links to a section glide there instead of jumping
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || e.metaKey || e.ctrlKey) return; const id = a.getAttribute('href').slice(1), el = id && document.getElementById(id); if (!el) return;
+    e.preventDefault(); const to = Math.max(0, Math.min(max(), el.getBoundingClientRect().top + scrollY - (id === 'top' ? 0 : 64))), from = scrollY;
+    jump = { from, to, t0: performance.now(), ms: Math.min(1500, 600 + Math.abs(to - from) / 9) }; cur = from; start(); history.replaceState(null, '', '#' + id); });
+  // anything else that moves the page (keys, scrollbar, find-in-page) takes over
+  const stop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; last = 0; } jump = null; target = cur = scrollY; };
+  addEventListener('keydown', e => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(e.key)) stop(); });
+  addEventListener('pointerdown', e => { if (e.clientX >= document.documentElement.clientWidth) stop(); });
+  addEventListener('scroll', () => { if (!raf) target = cur = scrollY; }, { passive: true });
+  addEventListener('resize', () => { target = Math.min(target, max()); });
+
+  // the hero tape speeds up with the scroll and settles back
+  const tapeA = () => { const r = $('#tape .run'); return r && r.getAnimations ? r.getAnimations()[0] : null; };
+  let py = scrollY, rate = 1;
+  (function tick() { const v = Math.abs(scrollY - py); py = scrollY; const want = 1 + Math.min(5, v / 30); rate += (want - rate) * (want > rate ? .5 : .06);
+    const a = tapeA(); if (a && Math.abs(a.playbackRate - rate) > .02) a.playbackRate = rate; requestAnimationFrame(tick); })();
 })();
